@@ -14,7 +14,7 @@
     "ASSETS_BASE_URL": "",
     "CLOUDFLARE_ANALYTICS_TOKEN": "",
     "SOURCE_COMMIT": "",
-    "STEAM_CALLBACK_URL": "http://localhost:3000/sign-in/steam/callback",
+    "STEAM_CALLBACK_URL": "https://cs2-inventory-simulator.corrreia.workers.dev/sign-in/steam/callback",
     "VIEWER_ASSETS_BASE_URL": "",
     "VIEWER_EMBED_URL": "",
     "VIEWER_KEY": ""
@@ -23,6 +23,7 @@
     {
       "binding": "DB",
       "database_name": "cs2-inventory-simulator",
+      "database_id": "b3eaeba7-9907-4fb6-9d64-cf215eddb29e",
       "migrations_dir": "./drizzle/migrations"
     }
   ],
