@@ -9,11 +9,19 @@ import {
   CS2_MAX_STICKERS,
   fail
 } from "@ianlucas/cs2-lib";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { prisma } from "~/db.server";
+import { db } from "~/db.server";
+import {
+  groupRules,
+  groups,
+  rules,
+  userGroups,
+  userRules
+} from "~/db/schema.server";
 import { STEAM_API_KEY, STEAM_CALLBACK_URL, VIEWER_KEY } from "~/env.server";
+import { getRequestContext } from "~/request-context.server";
 import { resolveMaxAttachments } from "~/utils/attachments";
-import { noop } from "~/utils/misc";
 
 class RuleFor<RuleValue> {
   constructor(private value: Promise<RuleValue>) {}
@@ -33,10 +41,82 @@ class RuleFor<RuleValue> {
   }
 }
 
+export async function loadRuleStrings(names: string[], userId?: string) {
+  const context = getRequestContext();
+  if (context === undefined) {
+    return queryRuleStrings(names, userId);
+  }
+  const cacheKey = userId ?? "";
+  let values = context.ruleValues.get(cacheKey);
+  if (values === undefined) {
+    values = queryRuleStrings(
+      Rule.instances.map((rule) => rule.name),
+      userId
+    );
+    context.ruleValues.set(cacheKey, values);
+  }
+  const resolved = await values;
+  return new Map(
+    names.flatMap((name) => {
+      const value = resolved.get(name);
+      return value === undefined ? [] : [[name, value] as const];
+    })
+  );
+}
+
+async function queryRuleStrings(names: string[], userId?: string) {
+  if (names.length === 0) {
+    return new Map<string, string>();
+  }
+
+  const globalRows = await db
+    .select({ name: rules.name, value: rules.value })
+    .from(rules)
+    .where(inArray(rules.name, names));
+  const values = new Map(globalRows.map(({ name, value }) => [name, value]));
+
+  if (userId === undefined) {
+    return values;
+  }
+
+  const [topGroup] = await db
+    .select({ id: groups.id })
+    .from(userGroups)
+    .innerJoin(groups, eq(groups.id, userGroups.groupId))
+    .where(eq(userGroups.userId, userId))
+    .orderBy(desc(groups.priority))
+    .limit(1);
+  if (topGroup !== undefined) {
+    const groupRows = await db
+      .select({ name: groupRules.name, value: groupRules.value })
+      .from(groupRules)
+      .where(
+        and(
+          eq(groupRules.groupId, topGroup.id),
+          inArray(groupRules.name, names)
+        )
+      );
+    for (const row of groupRows) {
+      values.set(row.name, row.value);
+    }
+  }
+
+  const userRows = await db
+    .select({ name: userRules.name, value: userRules.value })
+    .from(userRules)
+    .where(and(eq(userRules.userId, userId), inArray(userRules.name, names)));
+  for (const row of userRows) {
+    values.set(row.name, row.value);
+  }
+
+  return values;
+}
+
 export class Rule<RuleName extends string, RuleValue> {
   static instances: Rule<string, unknown>[] = [];
   public defaultValue: RuleValue;
-  private type: RuleValue extends string
+  public name: RuleName;
+  public ruleType: RuleValue extends string
     ? "string"
     : RuleValue extends number
       ? "number"
@@ -47,7 +127,6 @@ export class Rule<RuleName extends string, RuleValue> {
           : RuleValue extends number[]
             ? "number-array"
             : never;
-  public name: RuleName;
   private transform?: (value: unknown) => unknown;
 
   constructor({
@@ -59,49 +138,17 @@ export class Rule<RuleName extends string, RuleValue> {
     defaultValue: RuleValue;
     name: RuleName;
     transform?: (value: RuleValue) => RuleValue;
-    type: Rule<RuleName, RuleValue>["type"];
+    type: Rule<RuleName, RuleValue>["ruleType"];
   }) {
     this.defaultValue = defaultValue;
     this.name = name;
     this.transform = transform as ((value: unknown) => unknown) | undefined;
-    this.type = type;
+    this.ruleType = type;
     Rule.instances.push(this);
   }
 
-  private async getUserRuleOverride(userId: string) {
-    return (
-      await prisma.userRule.findUnique({
-        select: { value: true },
-        where: { name_userId: { userId, name: this.name } }
-      })
-    )?.value;
-  }
-
-  private async getUserGroupRuleOverride(userId: string) {
-    return (
-      await prisma.userGroup.findFirst({
-        select: {
-          group: {
-            select: {
-              overrides: {
-                select: { value: true },
-                where: { name: this.name }
-              }
-            }
-          }
-        },
-        where: { userId },
-        orderBy: {
-          group: {
-            priority: "desc"
-          }
-        }
-      })
-    )?.group.overrides[0]?.value;
-  }
-
   private toValue(str: string): RuleValue {
-    switch (this.type) {
+    switch (this.ruleType) {
       case "string":
         return str as RuleValue;
       case "number":
@@ -124,75 +171,71 @@ export class Rule<RuleName extends string, RuleValue> {
     }
   }
 
-  async register() {
-    if ((await prisma.rule.count({ where: { name: this.name } })) === 0) {
-      await this.set(this.defaultValue);
-    }
-  }
-
-  async set(value: RuleValue) {
+  serialize(value: RuleValue) {
     let strValue = String(value);
-    switch (this.type) {
+    switch (this.ruleType) {
       case "number":
         assert(strValue.match(/^-?\d+$/) !== null);
         break;
-
       case "boolean":
         assert(strValue === "true" || strValue === "false");
         break;
-
       case "string-array": {
-        const transform = z.array(z.string()).safeParse(value);
-        assert(transform.success);
-        strValue = transform.data.join(";");
+        const parsed = z.array(z.string()).safeParse(value);
+        assert(parsed.success);
+        strValue = parsed.data.join(";");
         break;
       }
-
       case "number-array": {
-        const transform = z.array(z.number()).safeParse(value);
-        assert(transform.success);
-        strValue = transform.data.join(";");
+        const parsed = z.array(z.number()).safeParse(value);
+        assert(parsed.success);
+        strValue = parsed.data.join(";");
         break;
       }
     }
-    prisma.rule
-      .upsert({
-        where: {
-          name: this.name
-        },
-        update: {
-          value: strValue
-        },
-        create: {
-          name: this.name,
-          type: this.type,
-          value: strValue
-        }
-      })
-      .then(noop);
+    return strValue;
   }
 
-  private toRuleValue(value: RuleValue): RuleValue {
-    return this.transform !== undefined
-      ? (this.transform(value) as RuleValue)
-      : value;
+  resolve(value?: string): RuleValue {
+    const parsed =
+      value === undefined ? this.defaultValue : this.toValue(value);
+    return this.transform === undefined
+      ? parsed
+      : (this.transform(parsed) as RuleValue);
+  }
+
+  async register() {
+    await db
+      .insert(rules)
+      .values({
+        name: this.name,
+        type: this.ruleType,
+        value: this.serialize(this.defaultValue)
+      })
+      .onConflictDoNothing({ target: rules.name });
+  }
+
+  async set(value: RuleValue) {
+    const serialized = this.serialize(value);
+    await db
+      .insert(rules)
+      .values({ name: this.name, type: this.ruleType, value: serialized })
+      .onConflictDoUpdate({
+        target: rules.name,
+        set: { type: this.ruleType, value: serialized }
+      });
   }
 
   async get() {
-    const value = (await prisma.rule.findUnique({ where: { name: this.name } }))
-      ?.value;
-    return this.toRuleValue(
-      value !== undefined ? this.toValue(value) : this.defaultValue
-    );
+    const values = await loadRuleStrings([this.name]);
+    return this.resolve(values.get(this.name));
   }
 
   for(userId: string): RuleFor<RuleValue> {
     return new RuleFor(
-      this.getUserRuleOverride(userId)
-        .then((v) => v ?? this.getUserGroupRuleOverride(userId))
-        .then((v) =>
-          v !== undefined ? this.toRuleValue(this.toValue(v)) : this.get()
-        )
+      loadRuleStrings([this.name], userId).then((values) =>
+        this.resolve(values.get(this.name))
+      )
     );
   }
 }

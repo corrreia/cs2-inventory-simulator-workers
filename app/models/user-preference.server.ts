@@ -3,7 +3,9 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { prisma } from "~/db.server";
+import { eq } from "drizzle-orm";
+import { db } from "~/db.server";
+import { userPreferences } from "~/db/schema.server";
 
 type UserPreferenceKeys =
   | "background"
@@ -14,27 +16,47 @@ type UserPreferenceKeys =
   | "prefer2dStickerEditor"
   | "statsForNerds";
 
+type PreferenceValues = Partial<
+  Record<UserPreferenceKeys, string | null | undefined>
+>;
+
 export async function getUserPreference(
   userId: string,
   key: UserPreferenceKeys
 ) {
-  return (
-    (await prisma.userPreference.findFirst({ where: { userId } }))?.[key] ||
-    undefined
-  );
+  const [preference] = await db
+    .select()
+    .from(userPreferences)
+    .where(eq(userPreferences.userId, userId))
+    .limit(1);
+  return preference?.[key] || undefined;
 }
 
 export async function getUserPreferences<Keys extends UserPreferenceKeys>(
   userId: string,
   keys: Keys[]
 ) {
+  const [preference] = await db
+    .select()
+    .from(userPreferences)
+    .where(eq(userPreferences.userId, userId))
+    .limit(1);
   return Object.fromEntries(
-    await Promise.all(
-      keys.map(
-        async (key) => [key, await getUserPreference(userId, key)] as const
-      )
-    )
-  ) as { [k in Keys]: Awaited<ReturnType<typeof getUserPreference>> };
+    keys.map((key) => [key, preference?.[key] || undefined])
+  ) as { [K in Keys]: string | undefined };
+}
+
+async function upsertPreferences(userId: string, values: PreferenceValues) {
+  const update = Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== undefined)
+  );
+  await db
+    .insert(userPreferences)
+    .values({ ...update, userId })
+    .onConflictDoUpdate({
+      target: userPreferences.userId,
+      set: update
+    });
 }
 
 export async function setUserPreference(
@@ -42,20 +64,12 @@ export async function setUserPreference(
   preference: UserPreferenceKeys,
   value: string | null
 ) {
-  return await prisma.userPreference.upsert({
-    create: { [preference]: value, userId },
-    update: { [preference]: value },
-    where: { userId }
-  });
+  await upsertPreferences(userId, { [preference]: value });
 }
 
 export async function setUserPreferences(
   userId: string,
-  preferences: { [key in UserPreferenceKeys]: string | null }
+  preferences: Record<UserPreferenceKeys, string | null>
 ) {
-  return await prisma.userPreference.upsert({
-    create: { ...preferences, userId },
-    update: preferences,
-    where: { userId }
-  });
+  await upsertPreferences(userId, preferences);
 }

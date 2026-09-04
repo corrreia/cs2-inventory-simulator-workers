@@ -13,7 +13,7 @@ export const sessionStorage = createCookieSessionStorage({
     path: "/",
     httpOnly: true,
     secrets: [SESSION_SECRET],
-    secure: process.env.NODE_ENV === "production",
+    secure: import.meta.env.PROD,
     maxAge: 2147483647
   }
 });

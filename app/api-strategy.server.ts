@@ -5,7 +5,6 @@
 
 import { fail } from "@ianlucas/cs2-lib";
 import { Strategy } from "remix-auth/strategy";
-import SteamAPI, { UserSummary } from "steamapi";
 import { z } from "zod";
 import {
   clearAuthTokens,
@@ -14,6 +13,7 @@ import {
 } from "./models/api-auth-token.server";
 import { steamApiKey } from "./models/rule.server";
 import { upsertUser } from "./models/user.server";
+import { getSteamUserSummary } from "./steam-api.server";
 
 type ApiStrategyVerifyOptions = {
   request: Request;
@@ -24,13 +24,8 @@ export class ApiStrategy extends Strategy<string, ApiStrategyVerifyOptions> {
   name = "api";
 
   constructor() {
-    super(
-      async ({ userId }) =>
-        await upsertUser(
-          (await new SteamAPI(await steamApiKey.get()).getUserSummary(
-            userId
-          )) as UserSummary
-        )
+    super(async ({ userId }) =>
+      upsertUser(await getSteamUserSummary(userId, await steamApiKey.get()))
     );
   }
 

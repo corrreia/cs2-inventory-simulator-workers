@@ -4,19 +4,24 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { CS2Inventory, CS2InventorySpec } from "@ianlucas/cs2-lib";
-import { prisma } from "~/db.server";
+import { env } from "cloudflare:workers";
+import { and, eq, lt } from "drizzle-orm";
+import { db } from "~/db.server";
+import { users } from "~/db/schema.server";
+import { getRequestContext } from "~/request-context.server";
 import { badRequest, conflict } from "~/responses.server";
+import { isInactive } from "~/utils/inactivity";
 import {
   hasInventoryContent,
   loadOrCreateInventory,
   safeLoadInventory
 } from "~/utils/inventory";
+import { hasInventoryLoadChanges } from "./inventory-recovery.server";
 import {
-  hasInventoryLoadChanges,
-  recordInventoryLoadChanges,
-  recordInventoryWipe
-} from "./inventory-recovery.server";
-import { inventoryMaxItems, inventoryStorageUnitMaxItems } from "./rule.server";
+  inventoryInactivityResetDays,
+  inventoryMaxItems,
+  inventoryStorageUnitMaxItems
+} from "./rule.server";
 
 export async function getUserInventoryOptions(userId: string) {
   return {
@@ -36,15 +41,22 @@ export async function loadOrCreateUserInventory(
   );
 }
 
+async function getInventoryRecord(userId: string) {
+  const [user] = await db
+    .select({
+      inventoryRevision: users.inventoryRevision,
+      rawInventory: users.rawInventory,
+      syncedAt: users.syncedAt
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return user;
+}
+
 export async function getUserInventory(userId: string) {
-  return (
-    (
-      await prisma.user.findFirst({
-        select: { rawInventory: true },
-        where: { id: userId }
-      })
-    )?.rawInventory ?? null
-  );
+  await ensureActiveInventory(userId);
+  return (await getInventoryRecord(userId))?.rawInventory ?? null;
 }
 
 export async function upsertUser(user: {
@@ -52,95 +64,196 @@ export async function upsertUser(user: {
   nickname: string;
   steamID: string;
 }) {
-  const data = {
-    avatar: user.avatar.medium,
-    name: user.nickname
-  };
-  return (
-    await prisma.user.upsert({
-      select: {
-        id: true
-      },
-      create: {
-        id: user.steamID,
-        ...data
-      },
-      update: {
-        ...data
-      },
-      where: {
-        id: user.steamID
+  const now = new Date();
+  const [result] = await db
+    .insert(users)
+    .values({
+      avatar: user.avatar.medium,
+      id: user.steamID,
+      name: user.nickname,
+      updatedAt: now
+    })
+    .onConflictDoUpdate({
+      target: users.id,
+      set: {
+        avatar: user.avatar.medium,
+        name: user.nickname,
+        updatedAt: now
       }
     })
-  ).id;
+    .returning({ id: users.id });
+  return result.id;
 }
 
 export async function findUniqueUser(userId: string) {
-  return {
-    ...(await prisma.user.findUniqueOrThrow({
-      select: {
-        avatar: true,
-        createdAt: true,
-        id: true,
-        name: true,
-        updatedAt: true
-      },
-      where: {
-        id: userId
-      }
-    })),
-    inventory: await getUserInventory(userId),
-    syncedAt: await getUserSyncedAt(userId)
-  };
+  await ensureActiveInventory(userId);
+  const [user] = await db
+    .select({
+      avatar: users.avatar,
+      createdAt: users.createdAt,
+      id: users.id,
+      inventory: users.rawInventory,
+      name: users.name,
+      syncedAt: users.syncedAt,
+      updatedAt: users.updatedAt
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (user === undefined) {
+    throw new Error("User not found.");
+  }
+  return user;
 }
 
 export async function existsUser(userId: string) {
-  return (
-    (await prisma.user.findFirst({
-      select: {
-        id: true
-      },
-      where: { id: userId }
-    })) !== null
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return user !== undefined;
+}
+
+async function compareAndSetInventory({
+  expectedRevision,
+  rawInventory,
+  recovery,
+  userId
+}: {
+  expectedRevision: number;
+  rawInventory: string;
+  recovery?: { changes?: string; rawInventory: string; reason: string };
+  userId: string;
+}) {
+  const syncedAt = new Date();
+  const statements: D1PreparedStatement[] = [];
+
+  if (recovery !== undefined) {
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO "UserInventoryRecovery"
+          ("changes", "createdAt", "id", "rawInventory", "reason", "userId")
+         SELECT ?, ?, ?, ?, ?, ?
+         WHERE EXISTS (
+           SELECT 1 FROM "User"
+           WHERE "id" = ? AND "inventoryRevision" = ?
+         )`
+      ).bind(
+        recovery.changes ?? null,
+        syncedAt.getTime(),
+        crypto.randomUUID(),
+        recovery.rawInventory,
+        recovery.reason,
+        userId,
+        userId,
+        expectedRevision
+      )
+    );
+  }
+
+  statements.push(
+    env.DB.prepare(
+      `UPDATE "User"
+       SET "rawInventory" = ?,
+           "inventoryRevision" = "inventoryRevision" + 1,
+           "syncedAt" = ?,
+           "updatedAt" = ?
+       WHERE "id" = ? AND "inventoryRevision" = ?`
+    ).bind(
+      rawInventory,
+      syncedAt.getTime(),
+      syncedAt.getTime(),
+      userId,
+      expectedRevision
+    )
   );
+
+  const results = await env.DB.batch(statements);
+  const update = results.at(-1);
+  if (update?.meta.changes !== 1) {
+    throw conflict;
+  }
+  return { syncedAt };
 }
 
 export async function updateUserInventory(
   userId: string,
   rawInventory: string
 ) {
-  const syncedAt = new Date();
-  return await prisma.user.update({
-    select: {
-      syncedAt: true
-    },
-    data: {
-      rawInventory,
-      syncedAt
-    },
-    where: {
-      id: userId
-    }
+  const user = await getInventoryRecord(userId);
+  if (user === undefined) {
+    throw new Error("User not found.");
+  }
+  return await compareAndSetInventory({
+    expectedRevision: user.inventoryRevision,
+    rawInventory,
+    userId
   });
+}
+
+export async function ensureActiveInventory(userId: string) {
+  const context = getRequestContext();
+  if (context?.checkedInventories.has(userId)) {
+    return;
+  }
+
+  const [user] = await db
+    .select({
+      inventoryRevision: users.inventoryRevision,
+      lastSeenAt: users.lastSeenAt,
+      rawInventory: users.rawInventory
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (user === undefined) {
+    context?.checkedInventories.add(userId);
+    return;
+  }
+
+  const inactivityDays = await inventoryInactivityResetDays.for(userId).get();
+  if (
+    inactivityDays > 0 &&
+    isInactive(user.lastSeenAt, inactivityDays) &&
+    hasInventoryContent(user.rawInventory) &&
+    (safeLoadInventory(user.rawInventory)?.size() ?? 0) > 0
+  ) {
+    try {
+      await compareAndSetInventory({
+        expectedRevision: user.inventoryRevision,
+        rawInventory: new CS2Inventory().stringify(),
+        userId
+      });
+    } catch (error) {
+      if (error !== conflict) {
+        throw error;
+      }
+    }
+  }
+  context?.checkedInventories.add(userId);
 }
 
 export async function touchLastSeen(userId: string, throttleMs = 3_600_000) {
-  await prisma.user.updateMany({
-    data: { lastSeenAt: new Date() },
-    where: {
-      id: userId,
-      lastSeenAt: { lt: new Date(Date.now() - throttleMs) }
-    }
-  });
+  await ensureActiveInventory(userId);
+  const now = Date.now();
+  await db
+    .update(users)
+    .set({ lastSeenAt: new Date(now), updatedAt: new Date(now) })
+    .where(
+      and(
+        eq(users.id, userId),
+        lt(users.lastSeenAt, new Date(now - throttleMs))
+      )
+    );
 }
 
 export async function getUserSyncedAt(userId: string) {
-  return (
-    await prisma.user.findFirstOrThrow({
-      select: { syncedAt: true },
-      where: { id: userId }
-    })
-  ).syncedAt;
+  const user = await getInventoryRecord(userId);
+  if (user === undefined) {
+    throw new Error("User not found.");
+  }
+  return user.syncedAt;
 }
 
 export async function manipulateUserInventory({
@@ -154,61 +267,53 @@ export async function manipulateUserInventory({
   syncedAt?: number;
   userId: string;
 }) {
+  await ensureActiveInventory(userId);
   const options = await getUserInventoryOptions(userId);
-  return await prisma.$transaction(
-    async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
-      const { rawInventory, syncedAt: currentSyncedAt } =
-        await tx.user.findUniqueOrThrow({
-          select: { rawInventory: true, syncedAt: true },
-          where: { id: userId }
-        });
-      const loadedInventory = safeLoadInventory(rawInventory, options);
-      const wipedInventory =
-        loadedInventory === undefined && hasInventoryContent(rawInventory)
-          ? rawInventory
-          : undefined;
-      const inventory = loadedInventory ?? new CS2Inventory(options);
-      try {
-        await manipulate(inventory);
-      } catch {
-        throw badRequest;
-      }
-      if (syncedAt !== undefined && syncedAt !== currentSyncedAt.getTime()) {
-        throw conflict;
-      }
-      if (wipedInventory !== undefined) {
-        await recordInventoryWipe(userId, wipedInventory);
-      } else if (
-        rawInventory !== null &&
-        hasInventoryLoadChanges(inventory.loadChanges)
-      ) {
-        await recordInventoryLoadChanges(
-          userId,
-          rawInventory,
-          inventory.loadChanges
-        );
-      }
-      return await tx.user.update({
-        select: { syncedAt: true },
-        data: { rawInventory: inventory.stringify(), syncedAt: new Date() },
-        where: { id: userId }
-      });
-    },
-    { timeout: 10_000 }
-  );
+  const user = await getInventoryRecord(userId);
+  if (user === undefined) {
+    throw new Error("User not found.");
+  }
+
+  const loadedInventory = safeLoadInventory(user.rawInventory, options);
+  const wipedInventory =
+    loadedInventory === undefined && hasInventoryContent(user.rawInventory)
+      ? user.rawInventory
+      : undefined;
+  const inventory = loadedInventory ?? new CS2Inventory(options);
+  try {
+    await manipulate(inventory);
+  } catch {
+    throw badRequest;
+  }
+  if (syncedAt !== undefined && syncedAt !== user.syncedAt.getTime()) {
+    throw conflict;
+  }
+
+  const recovery =
+    wipedInventory !== undefined
+      ? { rawInventory: wipedInventory, reason: "wipe" }
+      : user.rawInventory !== null &&
+          hasInventoryLoadChanges(inventory.loadChanges)
+        ? {
+            changes: JSON.stringify(inventory.loadChanges),
+            rawInventory: user.rawInventory,
+            reason: "load-change"
+          }
+        : undefined;
+
+  return await compareAndSetInventory({
+    expectedRevision: user.inventoryRevision,
+    rawInventory: inventory.stringify(),
+    recovery,
+    userId
+  });
 }
 
 export async function getUserBasicData(userId: string) {
-  return (
-    (await prisma.user.findFirst({
-      select: {
-        avatar: true,
-        name: true
-      },
-      where: {
-        id: userId
-      }
-    })) || undefined
-  );
+  const [user] = await db
+    .select({ avatar: users.avatar, name: users.name })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return user;
 }

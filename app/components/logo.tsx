@@ -4,24 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { CSSProperties } from "react";
-import { isServerContext, serverGlobals } from "~/globals";
 import { useRules } from "./app-context";
 
 export function Logo(props: { className?: string; style?: CSSProperties }) {
   const { appLogoUrl } = useRules();
-  if (isServerContext) {
-    const base64Url = serverGlobals.appLogoBase64Url;
-    if (base64Url !== undefined && base64Url.length > 0) {
-      return (
-        <img
-          suppressHydrationWarning
-          {...props}
-          src={base64Url}
-          draggable={false}
-        />
-      );
-    }
-  }
   if (appLogoUrl.length > 0) {
     return (
       <img

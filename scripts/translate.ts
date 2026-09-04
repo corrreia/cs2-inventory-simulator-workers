@@ -7,8 +7,10 @@ import { CS2KeyValues, assert } from "@ianlucas/cs2-lib";
 import { fail } from "assert";
 import { readFileSync, readdirSync, writeFileSync } from "fs";
 import { resolve } from "path";
-import { CS2_CSGO_PATH } from "~/env.server";
-import { SystemTranslationByLanguage } from "~/translation.server";
+type SystemTranslationByLanguage = Record<string, Record<string, string>>;
+
+process.loadEnvFile?.();
+const { CS2_CSGO_PATH } = process.env;
 
 function replace(
   str: string,

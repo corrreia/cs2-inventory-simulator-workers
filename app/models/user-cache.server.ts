@@ -4,21 +4,17 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { CS2Inventory } from "@ianlucas/cs2-lib";
-import { z } from "zod";
-import { prisma } from "~/db.server";
 import { res } from "~/responses.server";
 import { safeLoadInventory } from "~/utils/inventory";
 import {
+  existsUser,
   getUserInventory,
-  getUserInventoryOptions,
-  getUserSyncedAt
+  getUserInventoryOptions
 } from "./user.server";
 
 export async function handleUserCachedResponse({
-  args,
   generate,
   throwBody,
-  url,
   userId
 }: {
   args: string | null;
@@ -31,27 +27,10 @@ export async function handleUserCachedResponse({
 }) {
   const mimeType =
     typeof throwBody === "string" ? "text/html" : "application/json";
-  const user = await prisma.user.findFirst({
-    select: { id: true },
-    where: { id: userId }
-  });
-  if (user === null) {
+  if (!(await existsUser(userId))) {
     throw typeof throwBody === "string"
       ? res(throwBody, mimeType)
       : Response.json(throwBody);
-  }
-  const userSyncedAt = await getUserSyncedAt(userId);
-  const cache = await prisma.userApiResponseCache.findFirst({
-    select: { body: true },
-    where: {
-      args,
-      userSyncedAt,
-      url,
-      userId
-    }
-  });
-  if (cache !== null) {
-    return res(cache.body, mimeType);
   }
   const inventory = safeLoadInventory(
     await getUserInventory(userId),
@@ -66,26 +45,6 @@ export async function handleUserCachedResponse({
   const body =
     mimeType === "application/json"
       ? JSON.stringify(generated)
-      : z.string().parse(generated);
-  await prisma.userApiResponseCache.upsert({
-    create: {
-      args,
-      body,
-      userSyncedAt,
-      url,
-      userId
-    },
-    update: {
-      args,
-      body,
-      userSyncedAt
-    },
-    where: {
-      url_userId: {
-        url,
-        userId
-      }
-    }
-  });
+      : String(generated);
   return res(body, mimeType);
 }

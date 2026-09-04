@@ -3,14 +3,15 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { cloudflare } from "@cloudflare/vite-plugin";
 import { reactRouter } from "@react-router/dev/vite";
 import tailwindcss from "@tailwindcss/vite";
-import { createHash } from "crypto";
-import { readdirSync, readFileSync } from "fs";
+import { readFileSync } from "fs";
 import { resolve } from "path";
 import { minify_sync } from "terser";
 import ts from "typescript";
 import { defineConfig } from "vite";
+import { getTranslationChecksum } from "./scripts/translation-build.ts";
 
 export default defineConfig({
   server: {
@@ -33,7 +34,11 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true
   },
-  plugins: [tailwindcss(), !process.env.VITEST && reactRouter()],
+  plugins: [
+    !process.env.VITEST && cloudflare({ viteEnvironment: { name: "ssr" } }),
+    tailwindcss(),
+    !process.env.VITEST && reactRouter()
+  ],
   define: {
     __SPLASH_SCRIPT__: JSON.stringify(
       minify_sync(
@@ -51,29 +56,7 @@ export default defineConfig({
         ).outputText
       ).code
     ),
-    __TRANSLATION_CHECKSUM__: JSON.stringify(
-      (() => {
-        const translationsDir = resolve(process.cwd(), "app/translations");
-        const translationContents = readdirSync(translationsDir)
-          .filter((f) => f.endsWith(".ts") && f !== "index.ts")
-          .sort()
-          .map((f) => readFileSync(resolve(translationsDir, f), "utf-8"))
-          .join("");
-        const cs2LibVersion = JSON.parse(
-          readFileSync(
-            resolve(
-              process.cwd(),
-              "node_modules/@ianlucas/cs2-lib/package.json"
-            ),
-            "utf-8"
-          )
-        ).version;
-        return createHash("sha256")
-          .update(cs2LibVersion + translationContents)
-          .digest("hex")
-          .substring(0, 7);
-      })()
-    ),
+    __TRANSLATION_CHECKSUM__: JSON.stringify(getTranslationChecksum()),
     __SOURCE_COMMIT__: JSON.stringify(process.env.SOURCE_COMMIT)
   }
 });

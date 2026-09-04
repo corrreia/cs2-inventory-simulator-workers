@@ -76,6 +76,7 @@ import {
   viewerAttachmentsOnly,
   viewerEnabled,
   viewerKey,
+  loadRuleStrings,
   Rule
 } from "./rule.server";
 
@@ -91,14 +92,16 @@ export async function getRules<T extends Record<string, Rule<string, unknown>>>(
 ): Promise<{
   [K in keyof T]: T[K]["defaultValue"];
 }> {
-  return Object.fromEntries(
-    await Promise.all(
-      Object.entries(rules).map(async ([name, rule]) => [
-        name,
-        userId !== undefined ? await rule.for(userId).get() : await rule.get()
-      ])
-    )
+  const entries = Object.entries(rules);
+  const values = await loadRuleStrings(
+    entries.map(([, rule]) => rule.name),
+    userId
   );
+  return Object.fromEntries(
+    entries.map(([name, rule]) => [name, rule.resolve(values.get(rule.name))])
+  ) as {
+    [K in keyof T]: T[K]["defaultValue"];
+  };
 }
 
 export async function getClientRules(userId?: string) {

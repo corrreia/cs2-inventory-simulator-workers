@@ -7,7 +7,6 @@ import { type CS2ItemTranslationByLanguage } from "@ianlucas/cs2-lib";
 import { type SystemTranslationByLanguage } from "~/translation.server";
 
 interface ServerGlobals {
-  appLogoBase64Url: string | undefined;
   itemTranslationByLanguage: CS2ItemTranslationByLanguage;
   systemTranslationByLanguage: SystemTranslationByLanguage;
 }
@@ -37,7 +36,7 @@ declare global {
 
 export const isServerContext = typeof window === "undefined";
 
-const context = isServerContext ? global : window;
+const context = isServerContext ? globalThis : window;
 if (context.InventorySimulator === undefined) {
   context.InventorySimulator = {} as Globals;
 }

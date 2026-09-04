@@ -21,7 +21,8 @@ export function useTranslation({ language }: { language: string }) {
   function getItemTranslationMap() {
     return (
       (isServerContext
-        ? serverGlobals.itemTranslationByLanguage[language]
+        ? (serverGlobals.itemTranslationByLanguage[language] ??
+          serverGlobals.itemTranslationByLanguage.english)
         : clientGlobals.itemTranslationMap) ?? {}
     );
   }

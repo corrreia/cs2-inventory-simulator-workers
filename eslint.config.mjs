@@ -6,7 +6,15 @@ import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  { ignores: ["build/", ".react-router/"] },
+  {
+    ignores: [
+      "build/",
+      ".react-router/",
+      ".wrangler/",
+      "public/translations/",
+      "worker-configuration.d.ts"
+    ]
+  },
   eslint.configs.recommended,
   tseslint.configs.strict,
   {

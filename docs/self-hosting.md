@@ -1,39 +1,110 @@
-# Self-hosting
+# Self-hosting on Cloudflare Workers
 
-If you are looking into self-hosting your own Inventory Simulator instance, check out our [Dockerfile](https://github.com/ianlucas/cs2-inventory-simulator/blob/main/Dockerfile) for a more precise step-by-step instruction for building and starting the app.
+Inventory Simulator runs as a React Router application on Cloudflare Workers. It uses Workers Static Assets for media, Cloudflare D1 for durable data, Drizzle for SQL access, signed cookies for sessions, and Workers Rate Limiting bindings for public mutation endpoints.
 
-## Steps for building and starting the app
+No Cron Triggers, Queues, KV namespaces, R2 buckets, or always-running background processes are required.
 
-1. Have at least Node 24.x installed in your system.
-2. Have a Postgres database instance up and running. Figure that out first before building the app.
-3. Rename `.env.example` to `.env` with the proper environment variable values, including the database URL.
-4. `npm install` to install dependencies.
-5. `npx prisma generate` to generate the Prisma client.
-6. `npx prisma migrate deploy` to sync database.
-7. `npm run build` to build application.
-8. `npm run start` to start application.
+## Prerequisites
 
-> [!IMPORTANT]  
-> Authentication requires the rules `steamApiKey` and `steamCallbackUrl` (in `public.Rule` table) to be properly configured to work.
+- Node.js 24 or later
+- A Cloudflare account
+- Wrangler authentication (`npx wrangler login`)
+- A Steam Web API key
 
-### Can I use a MySQL database?
+## Local development
 
-Yes, but you need to maintain your own Prisma migration. Make sure to double check fields noted as `String` in our [schema.prisma](https://github.com/ianlucas/cs2-inventory-simulator/blob/main/prisma/schema.prisma) as it [does not](https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string) translate 1:1 to MySQL.
+1. Install dependencies:
 
-[Follow this guide as an example of using MySQL.](https://github.com/ianlucas/cs2-inventory-simulator/discussions/92)
+   ```sh
+   npm install
+   ```
 
-## Configuring the app
+2. Create `.dev.vars`:
 
-There is no admin interface in Inventory Simulator, so you need to interact with the database to configure runtime logic. The main table is `public.Rule` where you can configure [some runtime logic](https://github.com/ianlucas/cs2-inventory-simulator/blob/main/docs/rules.md).
+   ```dotenv
+   SESSION_SECRET="replace-with-a-long-random-value"
+   STEAM_API_KEY="your-steam-web-api-key"
+   ```
 
-### Using the API
+3. Apply and seed the local D1 database:
 
-Inventory Simulator also [exposes some API endpoints](https://github.com/ianlucas/cs2-inventory-simulator/blob/main/docs/api.md) that can be used by other applications, such as [Inventory Simulator Plugin](https://github.com/ianlucas/cs2-inventory-simulator-plugin). For endpoints that require API keys, you need to create them in `public.ApiCredential` table.
+   ```sh
+   npm run db:migrate:local
+   npm run db:seed:local
+   ```
 
-#### Creating new API keys
+4. Start the Workers-runtime development server:
 
-Insert a row into `public.ApiCredential` table, here's a description of the important columns:
+   ```sh
+   npm run dev
+   ```
 
-- `apiKey`: a hash or uuid to be used as a key. It's up to you to [generate one](https://www.random.org/strings/?num=1&len=16&digits=on&upperalpha=on&loweralpha=on&unique=on&format=html&rnd=new).
-- `scope`: which APIs this `apiKey` has permission to use. Comma-separated (e.g. `scope1,scope2`). Check each API for their specific scopes. `api` scope has access to all APIs (not recommended for applications using specific APIs).
-- `comment`: a comment you may want to include in this row.
+Local D1 data is stored under `.wrangler/` and is not committed.
+
+## Cloudflare setup and deployment
+
+1. Create the D1 database once:
+
+   ```sh
+   npx wrangler d1 create cs2-inventory-simulator
+   ```
+
+   If Wrangler asks you to add the returned `database_id` to `wrangler.jsonc`, do so for your deployment. The checked-in configuration intentionally does not contain an account-specific ID.
+
+2. Configure required secrets:
+
+   ```sh
+   npx wrangler secret put SESSION_SECRET
+   npx wrangler secret put STEAM_API_KEY
+   ```
+
+3. Set `STEAM_CALLBACK_URL` in `wrangler.jsonc` to the deployed callback URL.
+
+4. Apply and seed D1:
+
+   ```sh
+   npm run db:migrate:remote
+   npm run db:seed:remote
+   ```
+
+5. Deploy:
+
+   ```sh
+   npm run deploy
+   ```
+
+The build generates per-language JSON under `public/translations/`. These generated files and the checked-in media under `public/` are uploaded as Workers Static Assets and are not part of the Worker script bundle.
+
+## Migrating an existing PostgreSQL installation
+
+Export the supported tables before the final cutover:
+
+```sh
+DATABASE_URL="postgres://..." npm run db:export-postgres
+```
+
+This creates:
+
+- `drizzle/import.json`
+- `drizzle/import.json.manifest.json`
+
+The exporter rejects rows that exceed D1's 2 MB row limit. The manifest records row counts and a deterministic hash of user inventories.
+
+Import into an empty, migrated D1 database during a maintenance window. Use an API token with D1 Write permission:
+
+```sh
+CLOUDFLARE_ACCOUNT_ID="..." \
+CLOUDFLARE_API_TOKEN="..." \
+D1_DATABASE_ID="..." \
+npm run db:import-d1
+```
+
+The importer uses parameterized D1 API batches, verifies every inserted row, and checks final table counts against the manifest. Smoke-test the documented API endpoints before reopening writes.
+
+The exporter intentionally omits the removed projection, economy-price, API-cache, and rate-limit tables.
+
+## Runtime configuration
+
+There is no admin interface. Runtime rules remain in the `Rule` table. `npm run db:seed:remote` inserts missing defaults without overwriting administrator changes.
+
+API credentials remain in `ApiCredential`. Existing API scopes and endpoint contracts are documented in [api.md](./api.md).

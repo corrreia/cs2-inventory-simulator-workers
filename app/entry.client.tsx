@@ -43,10 +43,12 @@ function hydrate() {
 }
 
 async function loadTranslationsAndHydrate() {
-  const language = document.documentElement.dataset.language ?? "english";
+  // The Worker renders English so its bundle only contains one item-language
+  // map. Hydrate with that same map, then useTranslation loads the selected
+  // language from Workers Static Assets after hydration.
   try {
     const { systemTranslationMap, itemTranslationMap } =
-      await fetchTranslation(language);
+      await fetchTranslation("english");
     clientGlobals.systemTranslationMap = systemTranslationMap;
     clientGlobals.itemTranslationMap = itemTranslationMap;
   } catch (error) {
@@ -56,7 +58,3 @@ async function loadTranslationsAndHydrate() {
 }
 
 loadTranslationsAndHydrate();
-
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/scripts/service-worker.js");
-}

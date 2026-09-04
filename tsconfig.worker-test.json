@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.cloudflare.json",
+  "include": [
+    ".react-router/types/**/*",
+    "app/**/*",
+    "test/**/*.worker.ts",
+    "test/**/*.worker.test.ts",
+    "test/**/*.api.test.ts",
+    "env.d.ts",
+    "worker-configuration.d.ts"
+  ],
+  "compilerOptions": {
+    "types": ["vite/client", "node", "@cloudflare/vitest-plugin/types"]
+  }
+}

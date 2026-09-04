@@ -1,0 +1,50 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "cs2-inventory-simulator",
+  "main": "./workers/app.ts",
+  "compatibility_date": "2026-09-04",
+  "compatibility_flags": ["nodejs_compat"],
+  "secrets": {
+    "required": ["SESSION_SECRET", "STEAM_API_KEY"]
+  },
+  "assets": {
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "ASSETS_BASE_URL": "",
+    "CLOUDFLARE_ANALYTICS_TOKEN": "",
+    "SOURCE_COMMIT": "",
+    "STEAM_CALLBACK_URL": "http://localhost:3000/sign-in/steam/callback",
+    "VIEWER_ASSETS_BASE_URL": "",
+    "VIEWER_EMBED_URL": "",
+    "VIEWER_KEY": ""
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cs2-inventory-simulator",
+      "migrations_dir": "./drizzle/migrations"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "STATTRAK_RATE_LIMITER",
+      "namespace_id": "21001",
+      "simple": { "limit": 17, "period": 60 }
+    },
+    {
+      "name": "SPRAY_RATE_LIMITER",
+      "namespace_id": "21002",
+      "simple": { "limit": 2, "period": 60 }
+    },
+    {
+      "name": "IMPORT_RATE_LIMITER",
+      "namespace_id": "21003",
+      "simple": { "limit": 10, "period": 10 }
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  }
+}

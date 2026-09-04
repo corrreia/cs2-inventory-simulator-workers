@@ -3,55 +3,34 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { prisma } from "~/db.server";
+import { env } from "cloudflare:workers";
 
 export interface RateLimit {
-  capacity: number;
-  refillIntervalSeconds: number;
+  binding: "SPRAY_RATE_LIMITER" | "STATTRAK_RATE_LIMITER";
+  limit: number;
+  period: 10 | 60;
 }
 
 export const STATTRAK_INCREMENT_RATE_LIMIT: RateLimit = {
-  capacity: 50,
-  refillIntervalSeconds: 3.6
+  binding: "STATTRAK_RATE_LIMITER",
+  limit: 17,
+  period: 60
 };
 
 export const SPRAY_CONSUME_RATE_LIMIT: RateLimit = {
-  capacity: 1,
-  refillIntervalSeconds: 30
+  binding: "SPRAY_RATE_LIMITER",
+  limit: 2,
+  period: 60
 };
 
-export function refillAndConsume(
-  tokens: number,
-  elapsedSeconds: number,
-  { capacity, refillIntervalSeconds }: RateLimit
-) {
-  const refilled = Math.min(
-    capacity,
-    tokens + elapsedSeconds / refillIntervalSeconds
-  );
-  return refilled >= 1
-    ? { consumed: true, tokens: refilled - 1 }
-    : { consumed: false, tokens: refilled };
+export async function consumeRateLimitToken(key: string, rateLimit: RateLimit) {
+  const limiter =
+    rateLimit.binding === "STATTRAK_RATE_LIMITER"
+      ? env.STATTRAK_RATE_LIMITER
+      : env.SPRAY_RATE_LIMITER;
+  return (await limiter.limit({ key })).success;
 }
 
-export async function consumeRateLimitToken(key: string, rateLimit: RateLimit) {
-  return await prisma.$transaction(async (tx) => {
-    await tx.rateLimitBucket.createMany({
-      data: { key, tokens: rateLimit.capacity, updatedAt: new Date() },
-      skipDuplicates: true
-    });
-    const [bucket] = await tx.$queryRaw<{ tokens: number; updatedAt: Date }[]>`
-      SELECT "tokens", "updatedAt" FROM "RateLimitBucket" WHERE "key" = ${key} FOR UPDATE`;
-    const now = new Date();
-    const { consumed, tokens } = refillAndConsume(
-      bucket.tokens,
-      (now.getTime() - bucket.updatedAt.getTime()) / 1000,
-      rateLimit
-    );
-    await tx.rateLimitBucket.update({
-      data: { tokens, updatedAt: now },
-      where: { key }
-    });
-    return consumed;
-  });
+export async function consumeImportRateLimit(key: string) {
+  return (await env.IMPORT_RATE_LIMITER.limit({ key })).success;
 }

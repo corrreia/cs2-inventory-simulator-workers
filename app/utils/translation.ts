@@ -6,9 +6,9 @@
 import { clientGlobals, isServerContext, serverGlobals } from "../globals";
 
 export function getSystemTranslation(key: string, language?: string) {
-  return (
-    isServerContext
-      ? serverGlobals.systemTranslationByLanguage[language ?? "english"]
-      : clientGlobals.systemTranslationMap
-  )[key];
+  const translations = isServerContext
+    ? (serverGlobals.systemTranslationByLanguage[language ?? "english"] ??
+      serverGlobals.systemTranslationByLanguage.english)
+    : clientGlobals.systemTranslationMap;
+  return translations[key];
 }

@@ -3,12 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { waitUntil } from "cloudflare:workers";
 import { VIEWER_EMBED_URL } from "~/env.server";
-import {
-  viewerKey,
-  viewerEnabled,
-  steamCallbackUrl
-} from "~/models/rule.server";
 import { DEFAULT_VIEWER_EMBED_URL, ViewerCatalog } from "./viewer";
 
 const VIEWER_MIN_REMAINING_RATIO = 0.1;
@@ -65,22 +61,24 @@ function refreshPeek(domain: string) {
     return;
   }
   peekInFlight.add(domain);
-  peekOriginAllowed(domain)
-    .then((verdict) => {
-      peekCache.set(domain, {
-        expiresAt: Date.now() + VIEWER_PEEK_TTL_MS,
-        verdict
-      });
-    })
-    .catch(() => {
-      peekCache.set(domain, {
-        expiresAt: Date.now() + VIEWER_PEEK_ERROR_TTL_MS,
-        verdict: false
-      });
-    })
-    .finally(() => {
-      peekInFlight.delete(domain);
-    });
+  waitUntil(
+    peekOriginAllowed(domain)
+      .then((verdict) => {
+        peekCache.set(domain, {
+          expiresAt: Date.now() + VIEWER_PEEK_TTL_MS,
+          verdict
+        });
+      })
+      .catch(() => {
+        peekCache.set(domain, {
+          expiresAt: Date.now() + VIEWER_PEEK_ERROR_TTL_MS,
+          verdict: false
+        });
+      })
+      .finally(() => {
+        peekInFlight.delete(domain);
+      })
+  );
 }
 
 export function resolveViewerOriginAllowed({
@@ -178,7 +176,7 @@ export async function resolveViewerCatalog(): Promise<
   const cached = catalogCache;
   if (cached !== undefined) {
     if (cached.expiresAt <= Date.now()) {
-      void refreshViewerCatalog();
+      waitUntil(refreshViewerCatalog());
     }
     return cached.catalog;
   }
@@ -187,19 +185,4 @@ export async function resolveViewerCatalog(): Promise<
     new Promise((resolve) => setTimeout(resolve, VIEWER_CATALOG_COLD_WAIT_MS))
   ]);
   return catalogCache?.catalog;
-}
-
-export async function warmViewerCaches() {
-  try {
-    const enabled = await viewerEnabled.get();
-    if (!enabled) {
-      return;
-    }
-    void refreshViewerCatalog();
-    resolveViewerOriginAllowed({
-      enabled,
-      hostname: new URL(await steamCallbackUrl.get()).hostname,
-      key: await viewerKey.get()
-    });
-  } catch {}
 }

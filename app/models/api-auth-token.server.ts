@@ -3,7 +3,9 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { prisma } from "~/db.server";
+import { and, eq, lte } from "drizzle-orm";
+import { db } from "~/db.server";
+import { apiAuthTokens } from "~/db/schema.server";
 
 export async function generateAuthToken({
   apiKey,
@@ -12,45 +14,42 @@ export async function generateAuthToken({
   apiKey: string;
   userId: string;
 }) {
-  return (
-    await prisma.apiAuthToken.create({
-      select: {
-        token: true
-      },
-      data: {
-        credentialApiKey: apiKey,
-        userId
-      }
-    })
-  ).token;
+  const token = crypto.randomUUID();
+  await db.insert(apiAuthTokens).values({
+    credentialApiKey: apiKey,
+    token,
+    userId
+  });
+  return token;
 }
 
 export async function clearAuthTokens(userId: string) {
-  await prisma.apiAuthToken.deleteMany({
-    where: { userId }
-  });
+  await db.delete(apiAuthTokens).where(eq(apiAuthTokens.userId, userId));
 }
 
 export async function clearExpiredAuthTokens(userId: string) {
-  await prisma.apiAuthToken.deleteMany({
-    where: {
-      userId,
-      createdAt: {
-        lte: new Date(Date.now() - 60000)
-      }
-    }
-  });
+  await db
+    .delete(apiAuthTokens)
+    .where(
+      and(
+        eq(apiAuthTokens.userId, userId),
+        lte(apiAuthTokens.createdAt, new Date(Date.now() - 60_000))
+      )
+    );
 }
 
 export async function getAuthTokenDetails(token: string) {
-  const details = await prisma.apiAuthToken.findFirst({
-    select: { userId: true, createdAt: true },
-    where: { token }
-  });
+  const [details] = await db
+    .select({
+      createdAt: apiAuthTokens.createdAt,
+      userId: apiAuthTokens.userId
+    })
+    .from(apiAuthTokens)
+    .where(eq(apiAuthTokens.token, token))
+    .limit(1);
   return {
     details,
     valid:
-      details?.createdAt !== undefined &&
-      details.createdAt.getTime() > Date.now() - 60000
+      details !== undefined && details.createdAt.getTime() > Date.now() - 60_000
   };
 }

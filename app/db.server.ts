@@ -3,22 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "./generated/prisma/client";
+import { env } from "cloudflare:workers";
+import { drizzle } from "drizzle-orm/d1";
+import * as schema from "./db/schema.server";
 
-import { DATABASE_URL } from "./env.server";
-import { singleton } from "./singleton.server";
-
-const prisma = singleton(
-  "prisma",
-  () =>
-    new PrismaClient({
-      adapter: new PrismaPg({
-        connectionString: DATABASE_URL
-      }),
-      log: []
-    })
-);
-prisma.$connect();
-
-export { prisma };
+export const db = drizzle(env.DB, { schema });

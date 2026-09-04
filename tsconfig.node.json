@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "drizzle.config.ts",
+    "eslint.config.mjs",
+    "scripts/**/*",
+    "vite.config.ts",
+    "vitest.api.config.ts",
+    "vitest.config.ts",
+    "vitest.worker.config.ts"
+  ],
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ES2022"],
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "allowJs": true
+  }
+}

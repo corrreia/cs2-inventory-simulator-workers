@@ -155,7 +155,7 @@ POST https://inventory.cstrike.app/api/increment-item-stattrak
 ### Request
 
 > [!IMPORTANT]  
-> When `apiKey` is sent, it must have `api` or `stattrak_increment` scope. When omitted, the request is only accepted if the `apiPublicStatTrakIncrement` rule is enabled for the user, and it's rate-limited per item (burst of 50, then 1 increment every 3.6 seconds).
+> When `apiKey` is sent, it must have `api` or `stattrak_increment` scope. When omitted, the request is only accepted if the `apiPublicStatTrakIncrement` rule is enabled for the user, and it is rate-limited per item to approximately 17 requests per minute. Workers Rate Limiting is intentionally permissive and enforced independently at each Cloudflare location.
 
 ```typescript
 type PostIncrementItemStatTrakRequest = {
@@ -183,7 +183,7 @@ Consumes a charge of an unsealed graffiti. The item is removed from the inventor
 ### Request
 
 > [!IMPORTANT]  
-> When `apiKey` is sent, it must have `api` or `spray_consume` scope. When omitted, the request is only accepted if the `apiPublicSprayConsume` rule is enabled for the user, and it's rate-limited per item (1 charge every 30 seconds).
+> When `apiKey` is sent, it must have `api` or `spray_consume` scope. When omitted, the request is only accepted if the `apiPublicSprayConsume` rule is enabled for the user, and it is rate-limited per item to approximately 2 requests per minute. Workers Rate Limiting is intentionally permissive and enforced independently at each Cloudflare location.
 
 ```typescript
 type PostConsumeItemSprayRequest = {

@@ -4,21 +4,17 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { SteamStrategy as BaseSteamStrategy } from "@ianlucas/remix-auth-steam";
-import SteamAPI, { type UserSummary } from "steamapi";
 import { steamApiKey, steamCallbackUrl } from "./models/rule.server";
 import { upsertUser } from "./models/user.server";
+import { getSteamUserSummary } from "./steam-api.server";
 
 export class SteamStrategy extends BaseSteamStrategy<string> {
   constructor() {
     super(
-      async () => ({
-        returnURL: await steamCallbackUrl.get()
-      }),
+      async () => ({ returnURL: await steamCallbackUrl.get() }),
       async ({ userID }) =>
         await upsertUser(
-          (await new SteamAPI(await steamApiKey.get()).getUserSummary(
-            userID
-          )) as UserSummary
+          await getSteamUserSummary(userID, await steamApiKey.get())
         )
     );
   }

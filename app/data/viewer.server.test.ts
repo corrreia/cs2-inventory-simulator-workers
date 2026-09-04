@@ -3,20 +3,12 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("cloudflare:workers", () => ({
+  waitUntil: (promise: Promise<unknown>) => void promise
+}));
 vi.mock("~/env.server", () => ({ VIEWER_EMBED_URL: undefined }));
-
-const ruleState = vi.hoisted(() => ({
-  enabled: true,
-  callbackUrl: "http://localhost:3000/sign-in/steam/callback",
-  key: ""
-}));
-vi.mock("~/models/rule.server", () => ({
-  viewerEnabled: { get: async () => ruleState.enabled },
-  steamCallbackUrl: { get: async () => ruleState.callbackUrl },
-  viewerKey: { get: async () => ruleState.key }
-}));
 
 async function loadModule() {
   vi.resetModules();
@@ -80,48 +72,5 @@ describe("resolveViewerCatalog", () => {
     expect(await resolveViewerCatalog()).toBeUndefined();
     expect(await resolveViewerCatalog()).toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("warmViewerCaches", () => {
-  beforeEach(() => {
-    ruleState.enabled = true;
-    ruleState.callbackUrl = "http://localhost:3000/sign-in/steam/callback";
-    ruleState.key = "";
-  });
-
-  it("does nothing when 3D is disabled", async () => {
-    const fetchMock = vi.fn(async () => okJson({}));
-    vi.stubGlobal("fetch", fetchMock);
-    ruleState.enabled = false;
-    const { warmViewerCaches } = await loadModule();
-    await warmViewerCaches();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("warms the catalog and skips the peek for a trusted origin", async () => {
-    const fetchMock = vi.fn(async (...args: unknown[]) => {
-      expect(String(args[0])).toContain("/api/catalog");
-      return okJson({ maxId: 5, holes: [] });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    const { warmViewerCaches } = await loadModule();
-    await warmViewerCaches();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("also warms the origin peek for a non-trusted origin", async () => {
-    const fetchMock = vi.fn(async (input: unknown) =>
-      String(input).includes("/api/catalog")
-        ? okJson({ maxId: 5, holes: [] })
-        : okJson({ limit: null, remaining: null })
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    ruleState.callbackUrl = "https://inventory.example.com/sign-in";
-    const { warmViewerCaches } = await loadModule();
-    await warmViewerCaches();
-    const urls = fetchMock.mock.calls.map(([input]) => String(input));
-    expect(urls.some((url) => url.includes("/api/catalog"))).toBe(true);
-    expect(urls.some((url) => url.includes("/api/rate-limit"))).toBe(true);
   });
 });

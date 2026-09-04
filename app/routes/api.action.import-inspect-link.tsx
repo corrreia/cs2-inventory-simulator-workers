@@ -19,6 +19,7 @@ import { getUserIdFromRequest } from "~/auth.server";
 import { usePostFetcher } from "~/components/hooks/use-post-fetcher";
 import { fetchCSFloatItemInfo } from "~/csfloat.server";
 import { middleware } from "~/middleware.server";
+import { consumeImportRateLimit } from "~/models/rate-limit.server";
 import {
   craftAllowImportInspectLink,
   inventoryItemMaxPatches,
@@ -31,10 +32,7 @@ import {
   tooManyRequests
 } from "~/responses.server";
 import { isValidInspectLink } from "~/utils/economy";
-import { RateLimiter } from "~/utils/rate-limiter.server";
 import type { Route } from "./+types/api.action.import-inspect-link";
-
-const rateLimiter = new RateLimiter(1000);
 
 async function enforceMaxAttachments(
   item: CS2BaseInventoryItem,
@@ -62,10 +60,9 @@ export const action = api(async ({ request }: Route.ActionArgs) => {
   if (!(await craftAllowImportInspectLink.for(userId).get())) {
     throw badRequest;
   }
-  if (rateLimiter.isLimited(userId)) {
+  if (!(await consumeImportRateLimit(userId))) {
     throw tooManyRequests;
   }
-  rateLimiter.consume(userId);
   const { inspectLink } = z
     .object({
       inspectLink: z.string().refine((value) => isValidInspectLink(value))

@@ -13,7 +13,8 @@ const { getMaxItems, getStorageUnitMaxItems } = vi.hoisted(() => ({
   getStorageUnitMaxItems: vi.fn(async () => 8)
 }));
 
-vi.mock("~/db.server", () => ({ prisma: {} }));
+vi.mock("cloudflare:workers", () => ({ env: { DB: {} } }));
+vi.mock("~/db.server", () => ({ db: {} }));
 vi.mock("./rule.server", () => ({
   inventoryMaxItems: { for: () => ({ get: getMaxItems }) },
   inventoryStorageUnitMaxItems: { for: () => ({ get: getStorageUnitMaxItems }) }

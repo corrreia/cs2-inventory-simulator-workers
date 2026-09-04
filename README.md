@@ -1,6 +1,6 @@
 # [inventory.cstrike.app](https://inventory.cstrike.app/)
 
-A Counter-Strike 2 **Inventory Simulator** for the web using TypeScript and Remix.
+A Counter-Strike 2 **Inventory Simulator** for the web using TypeScript, React Router, and Cloudflare Workers.
 
 <img src="https://raw.githubusercontent.com/ianlucas/cs2-inventory-simulator/main/screenshot1.png" alt="Inventory Simulator homepage" title="CS2 Inventory Simulator" />
 
