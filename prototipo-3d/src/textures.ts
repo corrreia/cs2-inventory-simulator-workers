@@ -3,6 +3,8 @@ import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
 
 export class Textures {
   private readonly cache = new Map<string, Promise<THREE.Texture>>();
+  /** Layers packed into arrays by the compositor, freed with the rest. */
+  readonly arrays = new Map<string, THREE.WebGLArrayRenderTarget>();
   private readonly loader = new THREE.TextureLoader();
 
   constructor(
@@ -57,6 +59,7 @@ export class Textures {
   }
 
   async dispose() {
+    this.arrays.forEach((array) => array.dispose());
     for (const texture of this.cache.values()) {
       (await texture.catch(() => undefined))?.dispose();
     }

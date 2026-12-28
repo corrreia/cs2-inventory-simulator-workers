@@ -5,7 +5,7 @@ import { valveRandom } from "./rng";
 export type Value = number | string | number[];
 export type Params = Record<string, Value>;
 /* eslint-disable @typescript-eslint/no-explicit-any -- raw Valve KV3 as JSON */
-type Raw = Record<string, any>;
+export type Raw = Record<string, any>;
 
 export interface Recipe {
   color: Params;

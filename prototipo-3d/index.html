@@ -4,70 +4,44 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
-    <title>Protótipo do visualizador 3D</title>
-    <style>
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        background: linear-gradient(#505050, #a0a0a0);
-        color: #e8eaed;
-        font:
-          14px system-ui,
-          sans-serif;
-      }
-      canvas {
-        position: fixed;
-        inset: 0;
-        display: block;
-      }
-      #panel {
-        position: fixed;
-        left: 12px;
-        top: 12px;
-        z-index: 1;
-        display: grid;
-        gap: 8px;
-        width: 270px;
-        padding: 12px;
-        background: #000a;
-        border-radius: 6px;
-      }
-      #panel label {
-        display: grid;
-        gap: 4px;
-      }
-      #info {
-        white-space: pre-line;
-        color: #b8bec7;
-      }
-      .bare #panel {
-        display: none;
-      }
-    </style>
+    <title>Todas as skins em 3D</title>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="panel">
-      <label
-        >Item
-        <select id="item"></select
-      ></label>
-      <label
-        >Desgaste <span id="wearText"></span
-        ><input id="wear" type="range" min="0" max="1" step="0.001"
-      /></label>
-      <label
-        >Padrão (seed) <input id="seed" type="number" min="0" max="1000"
-      /></label>
-      <label
-        >Texturas
-        <select id="res">
-          <option value="full">Completas</option>
-          <option value="512">512 px</option>
-        </select></label
-      >
-      <div id="info">A carregar…</div>
-    </div>
+    <aside id="browser">
+      <nav id="tabs" aria-label="Categorias"></nav>
+      <div class="filters">
+        <label
+          ><span>Procurar</span
+          ><input
+            id="search"
+            type="search"
+            placeholder="Redline, Doppler…"
+            autocomplete="off"
+        /></label>
+        <label
+          ><span>Tipo</span
+          ><select id="group"></select
+        ></label>
+      </div>
+      <p id="count" aria-live="polite"></p>
+      <div id="list"></div>
+    </aside>
+    <main id="stage"></main>
+    <aside id="panel">
+      <h1 id="title"></h1>
+      <div id="variations" hidden></div>
+      <div id="environments"></div>
+      <div class="checks">
+        <label><input id="shadows" type="checkbox" checked /> Sombras</label>
+        <label
+          ><input id="mirror" type="checkbox" checked /> Chão espelhado</label
+        >
+        <label><input id="small" type="checkbox" /> Texturas leves</label>
+      </div>
+      <p id="status" role="status">A carregar…</p>
+      <p id="fps"></p>
+    </aside>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

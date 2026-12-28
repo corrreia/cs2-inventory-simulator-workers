@@ -2,6 +2,7 @@ import { createReadStream, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { defineConfig, type Plugin } from "vite";
+import { buildCatalog } from "./catalogo";
 
 // Local-only prototype: the extracted game files are read straight from the
 // cs2-lib working copy and never leave this machine.
@@ -28,6 +29,11 @@ function gameFiles(): Plugin {
         read("scripts/data/items.json");
       const byId = new Map(items.map((item) => [item.id, item]));
       const modelMaterials = read("scripts/data/model-materials.json");
+      const catalog = JSON.stringify(buildCatalog(LIB));
+      server.middlewares.use("/data/catalog", (_request, response) => {
+        response.setHeader("content-type", "application/json");
+        response.end(catalog);
+      });
       server.middlewares.use("/data/item", (request, response) => {
         const id = Number(
           new URL(request.url ?? "", "http://x").searchParams.get("id")

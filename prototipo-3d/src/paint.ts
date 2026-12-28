@@ -7,6 +7,7 @@ import type { Textures } from "./textures";
 export interface PaintResult {
   color: THREE.Texture;
   surface: THREE.Texture;
+  targets: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
   style: string;
   dispose(): void;
 }
@@ -38,7 +39,8 @@ export async function paint(
   renderer: THREE.WebGLRenderer,
   textures: Textures,
   recipe: Recipe,
-  size: number
+  size: number,
+  reuse?: PaintResult
 ): Promise<PaintResult> {
   const shader = "csgo_customweapon";
   const [color, surface] = await Promise.all([
@@ -52,7 +54,8 @@ export async function paint(
         fixed: { bRoughnessMode: 0 },
         params: recipe.color
       },
-      size
+      size,
+      reuse?.targets[0]
     ),
     composite(
       renderer,
@@ -67,7 +70,8 @@ export async function paint(
         fixed: { bRoughnessMode: 1 },
         params: recipe.metalness
       },
-      size
+      size,
+      reuse?.targets[1]
     )
   ]);
   return {
@@ -77,6 +81,7 @@ export async function paint(
       surface.dispose();
     },
     style: STYLES[Number(recipe.color.F_PAINT_STYLE ?? 0)],
-    surface: surface.texture
+    surface: surface.texture,
+    targets: [color, surface]
   };
 }

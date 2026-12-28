@@ -51,6 +51,7 @@ in vec2 uv;
 out vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
+const materials = new Map<string, THREE.RawShaderMaterial>();
 const neutral = new Map<string, THREE.DataTexture>();
 function fallback(rgba: number[]): THREE.DataTexture {
   const key = rgba.join();
@@ -76,6 +77,10 @@ const vector = (value: Operand, length: number) => {
 function uniform(type: string, value: Operand): unknown {
   const values = vector(value, 4);
   switch (type) {
+    case "ivec2":
+    case "ivec3":
+    case "ivec4":
+      return values.slice(0, Number(type.slice(-1)));
     case "vec2":
       return new THREE.Vector2(...values.slice(0, 2));
     case "vec3":
@@ -87,10 +92,62 @@ function uniform(type: string, value: Operand): unknown {
   }
 }
 
+/** Copies textures of any size into the layers of one array. */
+function pack(
+  renderer: THREE.WebGLRenderer,
+  textures: Textures,
+  layers: THREE.Texture[]
+) {
+  const key = layers.map((layer) => layer.uuid).join();
+  const cached = textures.arrays.get(key);
+  if (cached) {
+    return cached;
+  }
+  const side = Math.max(
+    ...layers.map((layer) => (layer.image as { width: number }).width)
+  );
+  const array = new THREE.WebGLArrayRenderTarget(side, side, layers.length, {
+    depthBuffer: false,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    type: THREE.HalfFloatType,
+    wrapS: THREE.RepeatWrapping,
+    wrapT: THREE.RepeatWrapping
+  });
+  array.texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const material = new THREE.RawShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    fragmentShader: `precision highp float;
+uniform sampler2D layer;
+in vec2 vUv;
+out vec4 result;
+void main() { result = texture(layer, vUv); }`,
+    glslVersion: THREE.GLSL3,
+    uniforms: { layer: { value: null } },
+    vertexShader: VERTEX
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  quad.frustumCulled = false;
+  const previous = renderer.getRenderTarget();
+  layers.forEach((layer, index) => {
+    material.uniforms.layer.value = layer;
+    renderer.setRenderTarget(array, index);
+    renderer.render(quad, new THREE.Camera());
+  });
+  renderer.setRenderTarget(previous);
+  quad.geometry.dispose();
+  material.dispose();
+  textures.arrays.set(key, array);
+  return array;
+}
+
 export interface Pass {
   params: Params;
   /** Uniforms the caller sets itself (which output to write, say). */
   fixed?: Record<string, number>;
+  /** Prefixes of numbered textures (g_tDetail1…4) to pack into one array. */
+  arrays?: string[];
   /** GLSL run after the game's main, with its result in `result`. */
   finish: string;
 }
@@ -103,8 +160,10 @@ export async function composite(
   textures: Textures,
   name: string,
   inputs: Inputs,
-  { params, fixed = {}, finish }: Pass,
-  size: number
+  { params, arrays = [], fixed = {}, finish }: Pass,
+  size: number,
+  /** Painted again in place, so materials that show it keep working. */
+  reuse?: THREE.WebGLRenderTarget
 ): Promise<THREE.WebGLRenderTarget> {
   const shader = await load<Shader>(name);
   const variant = await load<Variant>(`${name}_${variantId(shader, params)}`);
@@ -176,7 +235,34 @@ export async function composite(
     })
   );
 
-  const fragment = variant.fragment
+  let source = variant.fragment;
+  for (const prefix of arrays) {
+    const names = Object.keys(uniforms)
+      .filter((key) => new RegExp(`^${prefix}\\d$`).test(key))
+      .sort();
+    if (names.length === 0) {
+      continue;
+    }
+    const array = pack(
+      renderer,
+      textures,
+      names.map((key) => uniforms[key].value as THREE.Texture)
+    );
+    names.forEach((key, layer) => {
+      delete uniforms[key];
+      source = source
+        .replace(
+          new RegExp(`^uniform highp sampler2D ${key};$`, "m"),
+          layer === 0
+            ? `uniform highp sampler2DArray ${prefix}_layers;
+vec4 ${prefix}_at(float layer, vec2 uv) { return texture(${prefix}_layers, vec3(uv, layer)); }`
+            : ""
+        )
+        .replaceAll(`texture(${key},`, `${prefix}_at(${layer}.0,`);
+    });
+    uniforms[`${prefix}_layers`] = { value: array.texture };
+  }
+  const fragment = source
     .replace(/^in \w+ (input_\d+);$/gm, (_, input: string) => {
       const [type] = inputs[input] ?? [];
       if (!type) {
@@ -189,10 +275,7 @@ export async function composite(
   const used = Object.entries(inputs).filter(([input]) =>
     fragment.includes(input)
   );
-  const material = new THREE.RawShaderMaterial({
-    depthTest: false,
-    depthWrite: false,
-    fragmentShader: `precision highp float;
+  const fragmentShader = `precision highp float;
 precision highp int;
 #define saturate(x) clamp(x, 0.0, 1.0)
 in vec2 vUv;
@@ -208,28 +291,42 @@ ${used.map(([input, [, glsl]]) => `  ${input} = ${glsl};`).join("\n")}
   // The game writes to 8 bits; half floats would keep a NaN and spread it.
   result = clamp(mix(result, vec4(0.0), vec4(greaterThan(floatBitsToUint(result) & uvec4(0x7fffffffu), uvec4(0x7f800000u)))), 0.0, 1.0);
 ${finish}
-}`,
-    glslVersion: THREE.GLSL3,
-    uniforms: Object.fromEntries(
-      Object.entries(uniforms).flatMap(([key, value]) =>
-        placements.includes(key)
-          ? [
-              [key, value],
-              [`${key}_v`, value]
-            ]
-          : [[key, value]]
-      )
-    ),
-    vertexShader: VERTEX
-  });
-  const target = new THREE.WebGLRenderTarget(size, size, {
-    depthBuffer: false,
-    generateMipmaps: true,
-    minFilter: THREE.LinearMipmapLinearFilter,
-    type: THREE.HalfFloatType,
-    wrapS: THREE.RepeatWrapping,
-    wrapT: THREE.RepeatWrapping
-  });
+}`;
+  const values: Record<string, THREE.IUniform> = Object.fromEntries(
+    Object.entries(uniforms).flatMap(([key, value]) =>
+      placements.includes(key)
+        ? [
+            [key, value],
+            [`${key}_v`, value]
+          ]
+        : [[key, value]]
+    )
+  );
+  // Kept: a variant's program takes long to compile and little to keep.
+  const material =
+    materials.get(fragmentShader) ??
+    new THREE.RawShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      fragmentShader,
+      glslVersion: THREE.GLSL3,
+      uniforms: {},
+      vertexShader: VERTEX
+    });
+  materials.set(fragmentShader, material);
+  for (const [key, { value }] of Object.entries(values)) {
+    (material.uniforms[key] ??= { value }).value = value;
+  }
+  const target =
+    reuse ??
+    new THREE.WebGLRenderTarget(size, size, {
+      depthBuffer: false,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      type: THREE.HalfFloatType,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping
+    });
   target.texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   quad.frustumCulled = false;
@@ -238,6 +335,5 @@ ${finish}
   renderer.render(quad, new THREE.Camera());
   renderer.setRenderTarget(previous);
   quad.geometry.dispose();
-  material.dispose();
   return target;
 }

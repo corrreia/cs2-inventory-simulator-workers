@@ -17,6 +17,10 @@ const FUNCTIONS: Record<string, (...args: number[]) => number> = {
   pow: Math.pow,
   saturate: (x) => Math.min(1, Math.max(0, x)),
   sin: Math.sin,
+  smoothstep: (low, high, x) => {
+    const t = Math.min(1, Math.max(0, (x - low) / (high - low)));
+    return t * t * (3 - 2 * t);
+  },
   sqrt: Math.sqrt,
   SrgbGammaToLinear: (x) =>
     x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4,

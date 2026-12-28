@@ -97,6 +97,15 @@ export async function applyWeaponEffects(
     uLightDirection: { value: lightDirection },
     uPearl: { value: pearl }
   };
+  // Repainting changes the values, not the program that already has them.
+  const known = material.userData.effects as typeof uniforms | undefined;
+  if (known) {
+    for (const [name, { value }] of Object.entries(uniforms)) {
+      known[name].value = value;
+    }
+    return;
+  }
+  material.userData.effects = uniforms;
   material.customProgramCacheKey = () => `painted:${key}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
