@@ -14,6 +14,7 @@ import {
   type Raw
 } from "./recipe";
 import type { Stage } from "./stage";
+import { Counter } from "./stattrak";
 import { Textures } from "./textures";
 import { applyWeaponEffects } from "./weapon-effects";
 
@@ -42,6 +43,8 @@ export interface Look {
   /** Which of the hen's colours, counting from 1; 0 for its default. */
   style: number;
   attributes: Record<string, number>;
+  /** Kills on the StatTrak counter, when it has one. */
+  kills?: number;
 }
 
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -112,6 +115,7 @@ export class ItemModel {
   style = 0;
   paintStyle: string | undefined;
   mixer: THREE.AnimationMixer | undefined;
+  private counter: Promise<Counter | undefined> | undefined;
   private readonly cleanups: (() => void)[] = [];
   private repaint: Repaint = async () => {};
   private queued: Look | undefined;
@@ -149,6 +153,7 @@ export class ItemModel {
         await model.prepareWeapon(meshes, size);
       }
       await model.repaint(look);
+      await model.count(look);
       await model.pose(file.animations);
     } catch (error) {
       model.dispose();
@@ -165,6 +170,7 @@ export class ItemModel {
         const next = this.queued;
         this.queued = undefined;
         await this.repaint(next);
+        await this.count(next);
       }
     })().finally(() => (this.running = undefined));
     await this.running;
@@ -190,6 +196,27 @@ export class ItemModel {
           });
       }
     });
+  }
+
+  private async count({ kills }: Look) {
+    const { item, root } = this;
+    if (kills !== undefined) {
+      this.counter ??= loadJson(item.modelPath.replace(/\.glb$/, ".json")).then(
+        (data) =>
+          Counter.attach(
+            gltf,
+            root,
+            data,
+            item.type === "melee",
+            this.bodyGroup === "body_legacy"
+          )
+      );
+    }
+    const counter = await this.counter;
+    if (counter) {
+      counter.visible = kills !== undefined;
+      counter.set(kills ?? 0);
+    }
   }
 
   private get bodyGroup() {

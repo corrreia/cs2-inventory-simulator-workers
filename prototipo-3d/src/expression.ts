@@ -46,6 +46,54 @@ const BINARY: Record<string, [number, (a: number, b: number) => number]> = {
 const TOKEN =
   /\s*(\d*\.?\d+(?:[eE][+-]?\d+)?|\.[xyzwrgba]{1,4}\b|[A-Za-z_]\w*|\|\||&&|[!=<>]=|[-+*/%<>()[\],;?:=!.])/y;
 
+const LUMA = [0.2125, 0.7154, 0.0721];
+/** 4x4 matrices by rows, as the shaders multiply them: v * M. */
+const rows = (cell: (row: number, column: number) => number) =>
+  Array.from({ length: 16 }, (_, i) =>
+    i >= 12 ? Number(i === 15) : cell(i >> 2, i & 3)
+  );
+// ValveResourceFormat only gives these names: what they compute is inferred
+// from their arguments and checked against the published site.
+const MATRICES: Record<string, (...args: Operand[]) => Operand> = {
+  // Contrast around the texture's average, then saturation and brightness.
+  MatrixColorCorrect2: (settings, average) => {
+    const [contrast, saturation, brightness] = settings as number[];
+    const pivot = average as number[];
+    const mix = (row: number, column: number) =>
+      LUMA[column] * (1 - saturation) + (row === column ? saturation : 0);
+    return rows((row, column) =>
+      column < 3
+        ? brightness * contrast * mix(row, column)
+        : brightness *
+          (1 - contrast) *
+          pivot.reduce((sum, x, i) => sum + x * mix(row, i), 0)
+    );
+  },
+  // Recolours: the more saturated the tint, the less is left of the original
+  // hue. The tint's own luminance is divided out.
+  MatrixColorTint2: (color, strength) => {
+    const tint = (color as number[]).slice(0, 3);
+    const luminance = LUMA.reduce((sum, x, i) => sum + x * tint[i], 0) || 1;
+    const most = Math.max(...tint) || 1;
+    const amount = (1 - Math.min(...tint) / most) * (strength as number);
+    return rows((row, column) =>
+      column === 3
+        ? 0
+        : (tint[row] / luminance) * LUMA[column] * amount +
+          (row === column ? 1 - amount : 0)
+    );
+  },
+  MatrixMultiply: (a, b) =>
+    Array.from({ length: 16 }, (_, i) =>
+      [0, 1, 2, 3].reduce(
+        (sum, k) =>
+          sum +
+          (a as number[])[(i & 12) + k] * (b as number[])[k * 4 + (i & 3)],
+        0
+      )
+    )
+};
+
 /** Applies a function per component; scalars stretch to the longest vector. */
 function broadcast(
   apply: (...args: number[]) => number,
@@ -116,6 +164,12 @@ export function evaluate(
       expect("]");
       return feature(index);
     }
+    if (token === "TextureAverageColor") {
+      expect("(");
+      const name = tokens[next++];
+      expect(")");
+      return parameter(`average ${name}`);
+    }
     if (tokens[next] === "(") {
       next++;
       const args = list(")");
@@ -125,6 +179,9 @@ export function evaluate(
       if (token === "dot") {
         const [a, b] = args as number[][];
         return a.reduce((sum, x, i) => sum + x * b[i], 0);
+      }
+      if (token in MATRICES) {
+        return MATRICES[token](...args);
       }
       if (!(token in FUNCTIONS)) {
         throw new Error(`Função desconhecida: ${token}`);

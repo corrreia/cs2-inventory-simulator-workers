@@ -126,6 +126,14 @@ export async function runRecipe(
           } else {
             const container = get(alias);
             for (const variable of input.m_vecLooseVariables ?? []) {
+              if (variable.m_strResourceMaterial) {
+                // The newer gloves keep their paint in a whole material.
+                Object.assign(
+                  container.params,
+                  readMaterial(await loadJson(variable.m_strResourceMaterial))
+                );
+                continue;
+              }
               const { value, bounds } = readVariable(variable);
               container.params[variable.m_strName] = value;
               if (bounds) {

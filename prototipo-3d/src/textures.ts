@@ -5,6 +5,7 @@ export class Textures {
   private readonly cache = new Map<string, Promise<THREE.Texture>>();
   /** Layers packed into arrays by the compositor, freed with the rest. */
   readonly arrays = new Map<string, THREE.WebGLArrayRenderTarget>();
+  private readonly averages = new Map<string, Promise<number[]>>();
   private readonly loader = new THREE.TextureLoader();
 
   constructor(
@@ -56,6 +57,34 @@ export class Textures {
     texture.colorSpace = THREE.NoColorSpace;
     texture.needsUpdate = true;
     return texture;
+  }
+
+  /** The texture's mean colour, in linear light. */
+  average(path: string): Promise<number[]> {
+    const cached =
+      this.averages.get(path) ??
+      this.load(path, true).then((texture) => {
+        const side = 64;
+        const canvas = new OffscreenCanvas(side, side);
+        const context = canvas.getContext("2d");
+        if (!context || path.endsWith(".exr")) {
+          return [0.5, 0.5, 0.5];
+        }
+        context.imageSmoothingQuality = "high";
+        context.drawImage(texture.image as CanvasImageSource, 0, 0, side, side);
+        const { data } = context.getImageData(0, 0, side, side);
+        const sum = [0, 0, 0];
+        data.forEach((byte, i) => {
+          if (i % 4 < 3) {
+            const x = byte / 255;
+            sum[i % 4] +=
+              x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+          }
+        });
+        return sum.map((x) => x / (side * side));
+      });
+    this.averages.set(path, cached);
+    return cached;
   }
 
   async dispose() {

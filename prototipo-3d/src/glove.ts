@@ -13,7 +13,21 @@ export interface GloveResult {
 
 // The shader blends four sets of layers with one texture each: more than the
 // 16 WebGL allows, so each set goes into one array.
-const ARRAYS = ["g_tDetail", "g_tDetailNormal", "g_tDamageNormal", "g_tGrunge"];
+const ARRAYS = [
+  "g_tDetail",
+  "g_tDetailNormal",
+  "g_tDamageNormal",
+  "g_tGrunge",
+  // The newer gloves' layers.
+  "g_tDamage",
+  "g_tGrime",
+  "g_tSubstrate",
+  "g_tSubstrateNormal",
+  "g_tSubstrateProperties",
+  "g_tSurface",
+  "g_tSurfaceNormal",
+  "g_tSurfaceProperties"
+];
 
 // The game packs its outputs in sRGB; these undo it.
 const FINISH: Record<string, string> = {
@@ -38,8 +52,23 @@ export async function paintGlove(
   reuse?: GloveResult
 ): Promise<GloveResult> {
   const u = mirrored ? "vUv.x - 1.0" : "vUv.x";
+  const uv = `vec2(${u}, vUv.y)`;
+  const layers = (a: number, b: number) =>
+    `vec4(${uv} * g_vUvScale${a}_v + g_vUvOffset${a}_v, ${uv} * g_vUvScale${b}_v + g_vUvOffset${b}_v)`;
+  const placed = (name: string) =>
+    `placeAt(${uv}, g_v${name}TexCoordXform0_v, g_v${name}TexCoordXform1_v)`;
   const inputs: Inputs = {
-    input_0: ["vec4", `vec4(${u}, vUv.y, ${u}, vUv.y)`]
+    input_0: ["vec4", `vec4(${uv}, ${uv})`],
+    // Only the newer gloves read the rest.
+    input_1: [
+      "vec4",
+      `vec4(placeAt(g_bFlipFixup_v != 0 ? ${uv} * vec2(-1.0, 1.0) : ${uv}, g_vPatternTexCoordXform0_v, g_vPatternTexCoordXform1_v), g_fPatternNormalDistortion_v * g_vPatternTexCoordScale_v)`
+    ],
+    input_2: ["vec4", layers(1, 2)],
+    input_3: ["vec4", layers(3, 4)],
+    input_4: ["vec4", `vec4(${placed("Damage")}, ${placed("Grime")})`],
+    input_5: ["vec3", "vec3(0.0, 0.0, 1.0)"],
+    input_6: ["vec4", "vec4(1.0, 0.0, 0.0, 1.0)"]
   };
   const targets: Record<string, THREE.WebGLRenderTarget> = {};
   for (const [name, finish] of Object.entries(FINISH)) {

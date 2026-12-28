@@ -19,6 +19,7 @@ interface Item {
   containerType?: number;
   contentIds?: number[];
   specialIds?: number[];
+  modelPath?: string;
   statTrakMode?: string;
 }
 
@@ -28,7 +29,7 @@ const SOUVENIR_CASE = 3;
 /** What can't be drawn as the game does yet, by kind of item. */
 const PENDING: Partial<Record<Category, string[]>> = {
   agent: ["tecido e pele do agente"],
-  pet: ["brilho das penas"]
+  pet: ["brilho direcional das penas"]
 };
 
 export function buildCatalog(lib: string): CatalogItem[] {
@@ -63,6 +64,9 @@ export function buildCatalog(lib: string): CatalogItem[] {
       join(lib, "scripts/workdir/output", path),
       "utf8"
     );
+    if (/"m_strName":"F_ANISOTROPIC_GLOSS"/.test(text)) {
+      return true;
+    }
     const paint = /"\/(materials\/[^"]+\.vmat\.json)"/.exec(text)?.[1];
     return (
       paint !== undefined &&
@@ -99,7 +103,9 @@ export function buildCatalog(lib: string): CatalogItem[] {
         pending:
           category === "glove" && anisotropic(item.materialPath)
             ? ["brilho anisotrópico"]
-            : PENDING[category],
+            : /egg/.test(item.modelPath ?? "")
+              ? undefined
+              : PENDING[category],
         phase: item.alternateName,
         rarity: item.rarityColor ?? "#b0c3d9",
         souvenir: souvenir.has(item.id) || undefined,

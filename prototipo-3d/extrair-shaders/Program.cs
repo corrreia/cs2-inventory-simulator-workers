@@ -3,14 +3,24 @@
 //
 //   dotnet run --project extrair-shaders -- <shaders_vulkan_dir.vpk> <output dir> < variants.txt
 //
+// With --stattrak it exports the StatTrak counter models instead:
+//
+//   dotnet run --project extrair-shaders -- --stattrak <pak01_dir.vpk> <output dir>
+//
 // Each input line is "<shader> COMBO=VALUE COMBO=VALUE...". The output is Valve's
 // code in another form: it stays out of git, like the models and textures.
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using SteamDatabase.ValvePak;
 using ValveResourceFormat.CompiledShader;
+using ValveResourceFormat.IO;
 using Vortice.SpirvCross;
 
+if (args[0] == "--stattrak")
+{
+    ExportCounters(args[1], args[2]);
+    return;
+}
 using var package = new Package();
 package.Read(args[0]);
 var output = args[1];
@@ -104,6 +114,32 @@ static string ToWebGl(string source)
         match => Regex.Replace(match.Groups[1].Value, @"^\s*(\w+ \w+(\[\d+\])?;)", "uniform $1", RegexOptions.Multiline));
     source = source.Replace("_Globals_.", "");
     source = Regex.Replace(source, @"layout\(location = \d+\) in ", "in ");
+    // WebGL has no arrays of arrays: one long array instead.
+    foreach (Match nested in Regex.Matches(source, @"\w+ (\w+)\[(\d+)\]\[(\d+)\];"))
+    {
+        var (name, outer, inner) = (nested.Groups[1].Value, int.Parse(nested.Groups[2].Value), int.Parse(nested.Groups[3].Value));
+        source = source.Replace($"{name}[{outer}][{inner}];", $"{name}[{outer * inner}];");
+        source = Regex.Replace(source, $@"\b{name}\[([^\[\]]+)\]\[([^\[\]]+)\]", $"{name}[($1) * {inner} + ($2)]");
+    }
     source = Regex.Replace(source, @"(\n\s*){2,}", "\n");
     return source.Trim();
+}
+
+static void ExportCounters(string archive, string output)
+{
+    Directory.CreateDirectory(output);
+    using var game = new Package();
+    game.Read(archive);
+    using var loader = new GameFileLoader(game, archive);
+    foreach (var name in new[] { "stattrak_module", "stattrak_module_knife" })
+    {
+        using var model = loader.LoadFileCompiled($"weapons/models/shared/stattrak/{name}.vmdl")
+            ?? throw new FileNotFoundException(name);
+        var exporter = new GltfModelExporter(loader)
+        {
+            ExportMaterials = true,
+            ProgressReporter = new Progress<string>(_ => { })
+        };
+        exporter.Export(model, Path.Combine(output, $"{name}.glb"), CancellationToken.None);
+    }
 }

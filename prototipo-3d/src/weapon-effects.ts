@@ -46,7 +46,7 @@ if (glitterAmount > 0.0) {
 const IRIDESCENCE = `
 {
   vec3 view = normalize(vViewPosition);
-  float turn = fract((dot(view, normalize(vNormal)) + dot(view, vec3(0.0, 0.0, -1.0))) * uIridescence.x + uIridescence.z);
+  float turn = fract((dot(view, normalize(vNormal)) + dot(view, uLightDirection)) * uIridescence.x + uIridescence.z);
   vec3 hue = clamp(abs(fract(turn + vec3(0.0, 2.0, 1.0) / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
   float amount = uIridescence.y * effectMask;
   material.specularColor = iridescent(material.specularColor, hue, amount);

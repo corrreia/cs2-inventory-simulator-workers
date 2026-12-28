@@ -70,12 +70,12 @@ export const ENVIRONMENTS: Record<string, Environment> = {
     build: () =>
       sceneOf(
         dome(`float h = d.y * 0.5 + 0.5;
-  color = mix(vec3(0.32, 0.3, 0.27), vec3(0.85, 0.92, 1.0), smoothstep(0.42, 0.62, h));
+  color = mix(vec3(0.32, 0.3, 0.27), vec3(0.86, 0.89, 0.93), smoothstep(0.42, 0.62, h));
   color += vec3(1.1, 1.05, 0.95) * smoothstep(0.75, 1.0, h);
   color += vec3(1.6, 1.5, 1.35) * pow(max(dot(d, normalize(vec3(0.5, 0.6, 0.65))), 0.0), 12.0);`)
       ),
-    intensity: 1.25,
-    key: { color: 0xfff6e8, intensity: 1.3, position: [2, 3, 4] },
+    intensity: 1.15,
+    key: { color: 0xfff6e8, intensity: 1.3, position: [3, 3, 3] },
     name: "Céu encoberto",
     shadow: 0.55
   },

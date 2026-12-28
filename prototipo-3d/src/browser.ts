@@ -55,6 +55,7 @@ export class Browser {
 
   private open(category: Category) {
     this.category = category;
+    this.search.value = "";
     for (const tab of document.querySelectorAll<HTMLElement>("#tabs button")) {
       tab.setAttribute(
         "aria-pressed",
@@ -83,7 +84,10 @@ export class Browser {
         ({ item: other }) => item.phase && other.name === item.name
       )?.item ?? item;
     this.selected = first.id;
-    if (first.category !== this.category || this.list.childElementCount === 0) {
+    if (
+      (first.category !== this.category && !this.search.value) ||
+      this.list.childElementCount === 0
+    ) {
       this.open(first.category);
       this.list
         .querySelector("[aria-current]")
@@ -100,8 +104,10 @@ export class Browser {
     const words = plain(this.search.value).split(/\s+/).filter(Boolean);
     const found = this.index.filter(
       ({ item, text }) =>
-        item.category === this.category &&
-        (!this.group.value || item.group === this.group.value) &&
+        // A search looks everywhere; the tabs only narrow the plain list.
+        (words.length > 0 ||
+          (item.category === this.category &&
+            (!this.group.value || item.group === this.group.value))) &&
         words.every((word) => text.includes(word))
     );
     this.count.textContent =

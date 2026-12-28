@@ -79,6 +79,7 @@ output {
   font-variant-numeric: tabular-nums;
 }
 input[type="search"],
+input[type="number"],
 select {
   width: 100%;
   min-width: 0;

@@ -2,6 +2,7 @@ import { Browser } from "./browser";
 import { loadCatalog, phasesOf, type CatalogItem } from "./catalog";
 import { ItemModel, type Item, type Look } from "./item-model";
 import { ENVIRONMENTS, Stage } from "./stage";
+import { MAX_COUNT } from "./stattrak";
 
 const query = new URLSearchParams(location.search);
 const element = <T extends HTMLElement>(id: string) =>
@@ -28,6 +29,7 @@ let browser: Browser | undefined;
 let current: CatalogItem | undefined;
 let model: ItemModel | undefined;
 let version: "" | "StatTrak™" | "Souvenir" = "";
+let kills = 0;
 let generation = 0;
 const look: Look = { attributes: {}, seed: 1, style: 0, wear: 0 };
 
@@ -186,9 +188,27 @@ function drawVariations() {
     nodes.push(
       choices("Versão", options, version, (value) => {
         version = value;
-        drawTitle();
+        look.kills = value === "StatTrak™" ? kills : undefined;
+        repaint();
+        drawVariations();
       })
     );
+  }
+  if (version === "StatTrak™") {
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0";
+    input.max = String(MAX_COUNT);
+    input.value = String(kills);
+    input.oninput = () => {
+      kills = Math.min(
+        MAX_COUNT,
+        Math.max(0, Math.floor(input.valueAsNumber || 0))
+      );
+      look.kills = kills;
+      repaint();
+    };
+    nodes.push(field("Mortes no contador", input));
   }
   if (model.styleCount > 1) {
     nodes.push(
@@ -249,6 +269,8 @@ function report() {
       files,
       fps: () => stage.fps,
       paint: model?.paintStyle,
+      // For checking many items without reloading the page.
+      show: open,
       total,
       triangles
     }
@@ -293,7 +315,15 @@ async function open(id: number, keepLook = false) {
   ) {
     version = "";
   }
+  if (first && query.has("kills") && item.statTrak) {
+    version = "StatTrak™";
+    kills = Number(query.get("kills"));
+  }
+  look.kills = version === "StatTrak™" ? kills : undefined;
   drawTitle();
+  if (!first) {
+    history.replaceState(null, "", `?item=${id}`);
+  }
   document.body.dataset.state = "loading";
   status.textContent = "A carregar…";
   performance.clearResourceTimings();
@@ -315,7 +345,7 @@ async function open(id: number, keepLook = false) {
   stage.show(loaded.root, {
     side: ["weapon", "melee", "glove"].includes(item.category),
     pitch: Number(query.get("pitch") ?? 0),
-    yaw: Number(query.get("yaw") ?? 0)
+    yaw: Number(query.get("yaw") ?? (item.category === "melee" ? 180 : 0))
   });
   stage.animated = loaded.mixer !== undefined && !query.has("t");
   drawVariations();

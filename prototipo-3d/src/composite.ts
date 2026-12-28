@@ -87,6 +87,8 @@ function uniform(type: string, value: Operand): unknown {
       return new THREE.Vector3(...values.slice(0, 3));
     case "vec4":
       return new THREE.Vector4(...values);
+    case "mat4":
+      return vector(value, 16);
     default:
       return values[0];
   }
@@ -168,7 +170,22 @@ export async function composite(
   const shader = await load<Shader>(name);
   const variant = await load<Variant>(`${name}_${variantId(shader, params)}`);
   const known = { ...variant.vertexParameters, ...variant.parameters };
+  const averages: Record<string, number[]> = {};
+  for (const { expression } of Object.values(known)) {
+    for (const [, key] of expression?.matchAll(
+      /TextureAverageColor\((\w+)\)/g
+    ) ?? []) {
+      const path = params[key];
+      averages[`average ${key}`] ??=
+        typeof path === "string" && path !== ""
+          ? await textures.average(path)
+          : [1, 1, 1];
+    }
+  }
   const raw = (key: string): Operand => {
+    if (key in averages) {
+      return averages[key];
+    }
     const value: Value | undefined = params[key];
     if (typeof value === "number" || Array.isArray(value)) {
       return value;
@@ -187,11 +204,19 @@ export async function composite(
 
   const uniforms: Record<string, THREE.IUniform> = {};
   const placements = Object.keys(variant.vertexParameters).filter((key) =>
-    /Xform\d$|^g_b/.test(key)
+    /Xform\d$|^g_b|^g_vUv|TexCoordScale$|Distortion$/.test(key)
   );
+  const placementType = (key: string) =>
+    /Xform\d$/.test(key)
+      ? "vec4"
+      : key.startsWith("g_b")
+        ? "int"
+        : key.startsWith("g_f")
+          ? "float"
+          : "vec2";
   for (const key of placements) {
     uniforms[key] = {
-      value: uniform(key.startsWith("g_b") ? "int" : "vec4", resolve(key))
+      value: uniform(placementType(key), resolve(key))
     };
   }
   const declared = [
@@ -255,10 +280,12 @@ export async function composite(
           new RegExp(`^uniform highp sampler2D ${key};$`, "m"),
           layer === 0
             ? `uniform highp sampler2DArray ${prefix}_layers;
-vec4 ${prefix}_at(float layer, vec2 uv) { return texture(${prefix}_layers, vec3(uv, layer)); }`
+vec4 ${prefix}_at(float layer, vec2 uv) { return texture(${prefix}_layers, vec3(uv, layer)); }
+vec4 ${prefix}_grad(float layer, vec2 uv, vec2 dx, vec2 dy) { return textureGrad(${prefix}_layers, vec3(uv, layer), dx, dy); }`
             : ""
         )
-        .replaceAll(`texture(${key},`, `${prefix}_at(${layer}.0,`);
+        .replaceAll(`texture(${key},`, `${prefix}_at(${layer}.0,`)
+        .replaceAll(`textureGrad(${key},`, `${prefix}_grad(${layer}.0,`);
     });
     uniforms[`${prefix}_layers`] = { value: array.texture };
   }
@@ -278,10 +305,13 @@ vec4 ${prefix}_at(float layer, vec2 uv) { return texture(${prefix}_layers, vec3(
   const fragmentShader = `precision highp float;
 precision highp int;
 #define saturate(x) clamp(x, 0.0, 1.0)
+#define dFdxFine dFdx
+#define dFdyFine dFdy
 in vec2 vUv;
 layout(location = 0) out vec4 result;
-${placements.map((key) => `uniform ${key.startsWith("g_b") ? "int" : "vec4"} ${key}_v;`).join("\n")}
-vec2 place(vec4 x, vec4 y) { return vec2(dot(vUv, x.xy) + x.w, dot(vUv, y.xy) + y.w); }
+${placements.map((key) => `uniform ${placementType(key)} ${key}_v;`).join("\n")}
+vec2 placeAt(vec2 uv, vec4 x, vec4 y) { return vec2(dot(uv, x.xy) + x.w, dot(uv, y.xy) + y.w); }
+vec2 place(vec4 x, vec4 y) { return placeAt(vUv, x, y); }
 ${fragment}
 float toGamma(float x) { return x <= 0.0031308 ? x * 12.92 : 1.055 * pow(x, 1.0 / 2.4) - 0.055; }
 void main() {
