@@ -7,6 +7,7 @@ import { api } from "~/api.server";
 import { requireUser } from "~/auth.server";
 import { middleware } from "~/middleware.server";
 import { getUserLoadouts } from "~/models/user-loadout.server";
+import { noContent } from "~/responses.server";
 import type { UserLoadouts } from "~/shared/user-loadouts";
 import type { Route } from "./+types/api.action.resync._index";
 
@@ -21,6 +22,12 @@ export type ApiActionResyncData = {
 export const loader = api(async ({ request }: Route.LoaderArgs) => {
   await middleware(request);
   const { id: userId, syncedAt, inventory } = await requireUser(request);
+  // Nothing new since the revision the page has.
+  if (
+    new URL(request.url).searchParams.get("since") === `${syncedAt.getTime()}`
+  ) {
+    return noContent.clone();
+  }
   return Response.json({
     syncedAt: syncedAt.getTime(),
     inventory,

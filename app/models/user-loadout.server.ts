@@ -168,6 +168,10 @@ export function createUserLoadoutsDraft(
       });
     },
 
+    async update(change: (state: UserLoadouts) => UserLoadouts) {
+      state = change(await load());
+    },
+
     async detachRemovedItems(force = false) {
       const previousItemIds = itemIds;
       itemIds = getInventoryItemIds(inventory);

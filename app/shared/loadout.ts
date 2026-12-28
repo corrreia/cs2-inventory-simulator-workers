@@ -24,8 +24,10 @@ import {
 
 export type { LoadoutTeam };
 
+// `fromGame`: the item was made by a skin picked in the game, so the next pick
+// for the slot takes its place in the inventory too.
 export type LoadoutItem =
-  | { type: "inventory"; uid: number }
+  | { type: "inventory"; uid: number; fromGame?: true }
   | { type: "snapshot"; item: { id: number } };
 
 export interface TeamLoadout {

@@ -16,6 +16,9 @@ CS2Economy.load({ items: CS2_ITEMS, language: english });
 
 const userId = "76561198000000042";
 const apiKey = "test-api-key";
+// sha256(apiKey)
+const apiKeyHash =
+  "4c806362b613f7496abf284146efd31da90e4b16169fe001841ca17290f427c4";
 
 beforeEach(async () => {
   await env.DB.batch([
@@ -56,7 +59,7 @@ async function insertFixture({
       `INSERT INTO "ApiCredential"
         ("apiKey", "comment", "createdAt", "scope", "updatedAt")
        VALUES (?, ?, ?, ?, ?)`
-    ).bind(apiKey, "test", now, scope, now)
+    ).bind(apiKeyHash, "test", now, scope, now)
   ]);
 }
 
@@ -164,6 +167,79 @@ test("the game server gets the loadout in use and counts its StatTrak", async ()
   );
   expect(increment.status).toBe(204);
   expect((await getEquipped()).tWeapons["7"].stattrak).toBe(1);
+});
+
+function gameRequest(body: unknown, key?: string) {
+  return SELF.fetch("https://inventory.example/api/game-skins", {
+    body: JSON.stringify(body),
+    headers: {
+      "content-type": "application/json",
+      ...(key !== undefined ? { authorization: `Bearer ${key}` } : {})
+    },
+    method: "POST"
+  });
+}
+
+const pick = {
+  changes: [
+    {
+      def: 7,
+      place: "weapon",
+      skin: { paint: 282, seed: 1, stattrak: 0, wear: 0.2 },
+      team: 2
+    }
+  ],
+  name: "Ana",
+  userId
+};
+
+test("only a game server with its key writes skins", async () => {
+  await insertFixture({ scope: "stattrak_increment" });
+  expect((await gameRequest(pick)).status).toBe(401);
+  expect((await gameRequest(pick, "wrong")).status).toBe(401);
+  expect((await gameRequest(pick, apiKeyHash)).status).toBe(401);
+  expect((await gameRequest(pick, apiKey)).status).toBe(401);
+  expect((await getEquipped()).tWeapons).toEqual({});
+});
+
+test("a skin picked in the game is saved, also for who never signed in", async () => {
+  await insertFixture({ scope: "game_server" });
+  await env.DB.prepare('DELETE FROM "User"').run();
+  const response = await gameRequest(pick, apiKey);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(await getEquipped());
+  const { uid } = (await getEquipped()).tWeapons["7"];
+
+  const kills = await SELF.fetch(
+    "https://inventory.example/api/increment-item-stattrak",
+    {
+      body: JSON.stringify({ amount: 4, targetUid: uid, userId }),
+      headers: { authorization: `Bearer ${apiKey}` },
+      method: "POST"
+    }
+  );
+  expect(kills.status).toBe(204);
+  expect((await getEquipped()).tWeapons["7"].stattrak).toBe(4);
+
+  const bad = { ...pick, changes: [{ ...pick.changes[0], team: 3 }] };
+  expect((await gameRequest(bad, apiKey)).status).toBe(400);
+  expect((await gameRequest({ ...pick, userId: "1" }, apiKey)).status).toBe(
+    400
+  );
+});
+
+test("two servers saving at once lose nothing", async () => {
+  await insertFixture({ scope: "game_server" });
+  const change = (def: number, paint: number) => ({
+    ...pick,
+    changes: [{ def, place: "weapon", skin: { paint, wear: 0.2 }, team: 2 }]
+  });
+  const answers = await Promise.all([
+    gameRequest(change(7, 282), apiKey),
+    gameRequest(change(1, 37), apiKey)
+  ]);
+  expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+  expect(Object.keys((await getEquipped()).tWeapons)).toEqual(["1", "7"]);
 });
 
 test("the endpoints that were removed are gone", async () => {
