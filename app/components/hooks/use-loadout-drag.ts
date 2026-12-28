@@ -41,7 +41,8 @@ function isSameTarget(a?: LoadoutDropTarget, b?: LoadoutDropTarget) {
 // Only the hovered target lives in state: the ghost follows the pointer
 // through its style so moving it doesn't re-render the page.
 export function useLoadoutDrag(
-  onDrop: (item: CS2InventoryItem, target?: LoadoutDropTarget) => void
+  onDrop: (item: CS2InventoryItem, target?: LoadoutDropTarget) => void,
+  onStart: () => void
 ) {
   const [drag, setDrag] = useState<{
     item: CS2InventoryItem;
@@ -58,6 +59,8 @@ export function useLoadoutDrag(
   const wasDraggedRef = useRef(false);
   const onDropRef = useRef(onDrop);
   onDropRef.current = onDrop;
+  const onStartRef = useRef(onStart);
+  onStartRef.current = onStart;
 
   function moveGhost() {
     const { x, y } = pointerRef.current;
@@ -65,6 +68,15 @@ export function useLoadoutDrag(
   }
 
   useEffect(() => {
+    function updateTarget(item: CS2InventoryItem) {
+      const target = findDropTarget(pointerRef.current.x, pointerRef.current.y);
+      setDrag((current) =>
+        current !== undefined && isSameTarget(current.target, target)
+          ? current
+          : { item, target }
+      );
+    }
+
     function handlePointerMove(event: PointerEvent) {
       const press = pressRef.current;
       if (press === undefined) {
@@ -80,15 +92,19 @@ export function useLoadoutDrag(
       if (!press.dragging) {
         press.dragging = true;
         playSound("inventory_item_pickup");
+        onStartRef.current();
       }
       pointerRef.current = { x, y };
       moveGhost();
-      const target = findDropTarget(x, y);
-      setDrag((current) =>
-        current !== undefined && isSameTarget(current.target, target)
-          ? current
-          : { item: press.item, target }
-      );
+      updateTarget(press.item);
+    }
+
+    // The page moves under a still pointer when a drag scrolls it.
+    function handleScroll() {
+      const press = pressRef.current;
+      if (press?.dragging) {
+        updateTarget(press.item);
+      }
     }
 
     function handlePointerUp(event: PointerEvent) {
@@ -112,10 +128,12 @@ export function useLoadoutDrag(
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
     window.addEventListener("pointercancel", handlePointerCancel);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("pointercancel", handlePointerCancel);
+      window.removeEventListener("scroll", handleScroll);
     };
   }, []);
 

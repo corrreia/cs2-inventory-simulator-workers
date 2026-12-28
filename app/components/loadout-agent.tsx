@@ -14,14 +14,19 @@ import { useViewerStatus } from "./hooks/use-viewer-status";
 import { ItemImage } from "./item-image";
 import { Viewer } from "./viewer";
 
-const LOADOUT_AGENT_ZOOM = 0.2;
+const LOADOUT_AGENT_ZOOM = 0.4;
 
 interface LoadoutAgentProps {
   item: CS2InventoryItem | CS2BaseInventoryItem;
 }
 
 function LoadoutAgent2d({ item }: LoadoutAgentProps) {
-  return <ItemImage className="w-full" item={toInventoryItem(item)} />;
+  return (
+    <ItemImage
+      className="max-h-full w-full object-contain"
+      item={toInventoryItem(item)}
+    />
+  );
 }
 
 function LoadoutAgent3d({ item }: LoadoutAgentProps) {

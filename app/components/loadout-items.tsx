@@ -139,7 +139,6 @@ export function LoadoutItems({
       <InventoryGrid
         className="py-4"
         columnGap={20}
-        fixedColumns={6}
         items={items}
         layoutKey={layoutKey}
       >

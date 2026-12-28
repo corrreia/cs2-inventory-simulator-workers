@@ -13,5 +13,5 @@ export function useIsDesktop() {
   if (width === null) {
     return false;
   }
-  return width > 1024;
+  return width >= 1024;
 }

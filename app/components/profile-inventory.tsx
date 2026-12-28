@@ -72,7 +72,7 @@ export function ProfileInventory({
         )}
       </InventoryPageGrid>
       {items.length === 0 && (
-        <div className="m-auto flex justify-center select-none lg:w-5xl">
+        <div className="lg:w-page m-auto flex justify-center select-none">
           <div className="flex w-full items-center justify-center gap-2 bg-linear-to-r from-transparent via-black/30 to-transparent py-1">
             <InfoIcon className="h-4" />
             {translate("InventoryNoItemsToDisplay")}

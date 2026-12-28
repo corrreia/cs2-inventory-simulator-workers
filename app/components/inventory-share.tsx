@@ -15,7 +15,7 @@ export function InventoryShare() {
 
   return (
     <div className="hidden lg:block">
-      <div className="m-auto flex w-5xl items-center justify-end py-1.5">
+      <div className="w-page m-auto flex items-center justify-end py-1.5">
         <InventoryShareButton path={profilePath} />
       </div>
     </div>

@@ -121,7 +121,7 @@ function LoadoutEquipButton({
 function LoadoutToolbarRow({ children }: { children: ReactNode }) {
   return (
     <div className="font-display relative z-15 border-b border-white/10 text-sm text-white">
-      <div className="m-auto flex h-11 w-5xl items-center gap-2">
+      <div className="w-page m-auto flex min-h-11 flex-wrap items-center gap-2 py-1.5 lg:h-11 lg:flex-nowrap lg:py-0">
         {children}
       </div>
     </div>
@@ -230,7 +230,7 @@ export function LoadoutToolbar({
       </span>
       <Select
         children={({ label }) => <span className="truncate">{label}</span>}
-        className="w-63.25"
+        className="w-full max-w-63.25"
         grayscale
         noMaxHeight
         onChange={(value) => onSelect(value !== NONE ? value : undefined)}

@@ -159,6 +159,11 @@
   Slides a line that overflows its `@container`, then fades it out and back to
   the start. `Marquee` sets the duration and the timing of each phase.
 */
+/* The content column, as wide as the screen allows. */
+@utility w-page {
+  width: min(100% - 2rem, 110rem);
+}
+
 @utility marquee {
   animation:
     marquee-slide infinite,

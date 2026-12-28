@@ -73,7 +73,7 @@ export function LoadoutItemsFilter({
       : undefined;
 
   return (
-    <div className="font-display flex items-center gap-2 py-2">
+    <div className="font-display flex min-h-13 flex-wrap items-center gap-2 py-2">
       <LoadoutIcon
         className="mx-2 size-4 text-white"
         src="/images/vectors/filter.svg"

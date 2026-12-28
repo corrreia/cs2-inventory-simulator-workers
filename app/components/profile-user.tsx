@@ -15,7 +15,7 @@ export function ProfileUser({
   const translate = useTranslate();
 
   return (
-    <div className="m-auto flex items-center gap-4 px-4 pb-6 lg:w-5xl lg:px-0">
+    <div className="lg:w-page m-auto flex items-center gap-4 px-4 pb-6 lg:px-0">
       <img
         className="size-16 rounded-full"
         src={avatar}

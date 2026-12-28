@@ -33,7 +33,7 @@ export function LoadoutUtilityTile({
         {...getSoundProps({ hover: "inventory_item_rollover" })}
       >
         <LoadoutIcon
-          className="size-7 text-black/95 opacity-60"
+          className="size-7 text-black/95 opacity-60 lg:size-[clamp(1.75rem,5dvh,3rem)]"
           src={`/images/vectors/equipment/${modelKey}.svg`}
         />
       </div>
