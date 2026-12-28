@@ -5,12 +5,13 @@
 
 import { useMemo } from "react";
 import { backgrounds } from "~/data/backgrounds";
-import { random } from "~/utils/misc";
-import { usePreferences } from "./app-context";
+import { random } from "~/shared/misc";
 
-export function Background() {
-  const { background: current } = usePreferences();
-
+export function Background({
+  background: current
+}: {
+  background: string | null;
+}) {
   const background = useMemo(() => {
     return current ?? random(backgrounds).value;
   }, [current]);

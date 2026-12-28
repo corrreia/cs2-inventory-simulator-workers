@@ -11,15 +11,19 @@ import {
 } from "@ianlucas/cs2-lib";
 import clsx from "clsx";
 import { ComponentProps } from "react";
-import { has } from "~/utils/misc";
+import { has } from "~/shared/misc";
 import { usePreferences, useTranslate } from "./app-context";
+import { useEconomyPrice } from "./hooks/use-economy-price";
 import { InventoryItemTooltipContents } from "./inventory-item-tooltip-contents";
 import { ItemDescription } from "./item-description";
 import { InventoryItemTooltipExterior } from "./inventory-item-tooltip-exterior";
 import { InventoryItemTooltipName } from "./inventory-item-tooltip-name";
+import { InventoryItemTooltipPrice } from "./inventory-item-tooltip-price";
 import { InventoryItemTooltipRarity } from "./inventory-item-tooltip-rarity";
 import { InventoryItemTooltipSeed } from "./inventory-item-tooltip-seed";
+import { InventoryItemTooltipStage } from "./inventory-item-tooltip-stage";
 import { InventoryItemTooltipStatTrak } from "./inventory-item-tooltip-stattrak";
+import { InventoryItemTooltipStyle } from "./inventory-item-tooltip-style";
 import { InventoryItemTooltipTeams } from "./inventory-item-tooltip-teams";
 import { InventoryItemTooltipWear } from "./inventory-item-wear";
 
@@ -33,6 +37,7 @@ export function InventoryItemTooltip({
 }) {
   const translate = useTranslate();
   const { statsForNerds } = usePreferences();
+  const economyPrice = useEconomyPrice(item);
   const isContainer = item.isContainer();
   const containerItem =
     item.containerId !== undefined
@@ -41,8 +46,10 @@ export function InventoryItemTooltip({
   const hasContents = containerItem.isContainer();
   const hasWear = !item.isDefault && item.hasWear();
   const hasSeed = !item.isDefault && item.hasSeed();
-  const hasAttributes = hasWear || hasSeed;
   const hasStatTrak = item.statTrak !== undefined;
+  const hasStyle = item.hasStyle();
+  const upgradeLevel = item.getUpgradeLevel();
+  const hasStage = item.getUpgradeLevels().length > 1;
   const isUnsealedGraffiti =
     item.isGraffiti() && item.hasCharges() && !item.isSealed();
   const isCharmDetachment = item.isCharmDetachment();
@@ -69,7 +76,22 @@ export function InventoryItemTooltip({
       <div className="mt-2.5 grid grid-cols-[auto_1fr] items-center gap-1 border-y border-neutral-700/70 p-2">
         <InventoryItemTooltipRarity item={item} />
         {hasWear && <InventoryItemTooltipExterior wear={wear} />}
+        {hasStyle && <InventoryItemTooltipStyle style={item.style} />}
+        {hasStage && upgradeLevel !== undefined && (
+          <InventoryItemTooltipStage upgradeLevel={upgradeLevel} />
+        )}
         {hasTeams && <InventoryItemTooltipTeams teams={teams} />}
+        {economyPrice.isEnabled && (
+          <InventoryItemTooltipPrice
+            isApproximate={economyPrice.isApproximate}
+            isLoading={economyPrice.isLoading}
+            price={economyPrice.price}
+          />
+        )}
+        {statsForNerds && hasSeed && (
+          <InventoryItemTooltipSeed seed={item.seed} />
+        )}
+        {statsForNerds && hasWear && <InventoryItemTooltipWear wear={wear} />}
       </div>
       {has(item.tournamentDescription) && (
         <p className="mt-4 text-yellow-300">{item.tournamentDescription}</p>
@@ -96,12 +118,6 @@ export function InventoryItemTooltip({
           containerItem={containerItem}
           unlockedItem={!isContainer ? item : undefined}
         />
-      )}
-      {statsForNerds && hasAttributes && (
-        <div className="mt-2 flex flex-col gap-2">
-          {hasWear && <InventoryItemTooltipWear wear={wear} />}
-          {hasSeed && <InventoryItemTooltipSeed seed={item.seed} />}
-        </div>
       )}
     </div>
   );

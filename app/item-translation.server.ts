@@ -3,40 +3,43 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { CS2ItemTranslationMap } from "@ianlucas/cs2-lib";
-import { env } from "cloudflare:workers";
+import type {
+  CS2EconomyItem,
+  CS2ItemTranslation,
+  CS2ItemTranslationMap
+} from "@ianlucas/cs2-lib";
+import { isValidLanguage } from "~/data/languages";
+import { findStaticAsset } from "~/static-assets.server";
+import { getTranslationFileName } from "~/translation-files";
 
-let englishTranslation: Promise<CS2ItemTranslationMap> | undefined;
-
-async function fetchItemTranslation(request: Request, language: string) {
-  const url = new URL(
-    `/translations/${language}.${__TRANSLATION_CHECKSUM__}.json`,
-    request.url
+export async function loadItemTranslationMap(language: string) {
+  const fileName = getTranslationFileName(
+    "item",
+    language,
+    __ITEM_TRANSLATION_HASH__
   );
-  const response = await env.ASSETS.fetch(url);
-  if (!response.ok) {
-    throw new Error(
-      `Unable to load ${language} translations: HTTP ${response.status}.`
-    );
+  const map = await findStaticAsset<CS2ItemTranslationMap>(
+    `/translations/${fileName}`
+  );
+  if (map === undefined) {
+    throw new Error(`Missing ${fileName}.`);
   }
-  return (
-    (await response.json()) as {
-      itemTranslationMap: CS2ItemTranslationMap;
-    }
-  ).itemTranslationMap;
+  return map;
 }
 
-export function loadItemTranslation(request: Request, language: string) {
-  // English is required by every isolate and remains cached. Other maps can be
-  // many megabytes each, so never retain them after an explicit API request.
-  if (language !== "english") {
-    return fetchItemTranslation(request, language);
+// Falls back to the item's own translation, which is English because that's
+// the language the server economy is loaded with. Other maps are many megabytes
+// each, so they are never kept after the request.
+export async function getItemTranslation(
+  item: CS2EconomyItem,
+  language: string | undefined
+): Promise<CS2ItemTranslation> {
+  if (
+    language === undefined ||
+    language === "english" ||
+    !isValidLanguage(language)
+  ) {
+    return item.language;
   }
-  englishTranslation ??= fetchItemTranslation(request, language).catch(
-    (error) => {
-      englishTranslation = undefined;
-      throw error;
-    }
-  );
-  return englishTranslation;
+  return (await loadItemTranslationMap(language))[item.id] ?? item.language;
 }

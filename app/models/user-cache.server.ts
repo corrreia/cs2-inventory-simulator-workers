@@ -5,7 +5,7 @@
 
 import { CS2Inventory } from "@ianlucas/cs2-lib";
 import { res } from "~/responses.server";
-import { safeLoadInventory } from "~/utils/inventory";
+import { safeLoadInventory } from "~/shared/inventory";
 import {
   existsUser,
   getUserInventory,

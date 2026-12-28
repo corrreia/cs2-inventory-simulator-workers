@@ -1,40 +1,40 @@
-# [inventory.cstrike.app](https://inventory.cstrike.app/)
+# CS2 loadout for csrs
 
-A Counter-Strike 2 **Inventory Simulator** for the web using TypeScript, React Router, and Cloudflare Workers.
+A site where players choose the skins they use on a [csrs](https://github.com/corrreia/csrs) Counter-Strike 2 server. It works like the game's own loadout screen: an agent on each side, and whatever skin you want in each slot.
 
-<img src="https://raw.githubusercontent.com/ianlucas/cs2-inventory-simulator/main/screenshot1.png" alt="Inventory Simulator homepage" title="CS2 Inventory Simulator" />
+## Based on CS2 Inventory Simulator
 
-<img src="https://raw.githubusercontent.com/ianlucas/cs2-inventory-simulator/main/screenshot3.png" alt="Inventory Simulator applying sticker" title="CS2 Inventory Simulator" />
+This project is based on [**CS2 Inventory Simulator**](https://github.com/ianlucas/cs2-inventory-simulator) by [Ian Lucas](https://github.com/ianlucas), under the [MIT License](License.txt). The interface, the item catalog ([cs2-lib](https://github.com/ianlucas/cs2-lib)) and most of the code come from it, and the item images and 3D viewer are still served by the original project. If you want the complete simulator, with case opening and everything else, use [inventory.cstrike.app](https://inventory.cstrike.app/).
 
-<img src="https://raw.githubusercontent.com/ianlucas/cs2-inventory-simulator/main/screenshot2.png" alt="Inventory Simulator case opening" title="CS2 Inventory Simulator" />
+What is different here:
 
-## Features
+- The loadout is the home page, and a skin can be picked straight into a slot.
+- Chickens have their own slot in the loadout.
+- Cases, keys, tools, storage units, rankings and everything else about unboxing are gone.
+- It runs on Cloudflare Workers and D1 instead of Node.js and PostgreSQL.
 
-- **Authentication is optional:** most features work without authentication.
-- **Steam authentication:** enables Steam players to sync their inventories.
-- **Craft Items:** add items to your inventory, including Weapons, Knives, Gloves, Stickers, Agents, Patches, Music Kits, Graffiti, Collectibles, Cases, Keys, and Tools.
-- **Equip Items:** equip items as you would do in-game.
-- **Case Opening:** unlock cases by using Cases and their Keys.
-- **Item Renaming:** use the Name Tag tool to rename items.
-- **Apply/Scrape Stickers:** apply and scrape Stickers items.
-- **Apply/Remove Patches:** apply and remove Patches on agents.
-- **Storage Units:** organize and store items in Storage Units.
-- **API for developers:** fetch a user inventory and equipped items by using HTTP endpoints.
-- **Partial support for mobile devices**
+## What it does
 
-## Bugs and Feature Requests
+- **Loadout:** weapons, knives, gloves, agents, chickens, music kits, graffiti and medals for each team, with as many saved loadouts as you want.
+- **Inventory:** keep skins and crafts for later.
+- **Craft and edit:** wear, pattern, StatTrak, name tag, stickers, charms and patches.
+- **API:** the game server reads what each player has equipped.
 
-Please be sure to add the following prefixes in the title when opening an issue:
+Signing in with Steam is what lets the server know your loadout.
 
-- [BUG] for issues you have found within the core functionality.
-- [REQ] for requesting a feature not currently implemented.
-- [REQ/RULE] for requesting [a rule](https://github.com/ianlucas/cs2-inventory-simulator/blob/main/docs/rules.md) to be implemented.
-- For questions or help, please use the [Discussions tab](https://github.com/ianlucas/cs2-inventory-simulator/discussions).
+## Running it
+
+It needs Node.js 24.
+
+```sh
+npm install
+npm run db:migrate:local
+npm run db:seed:local
+npm run dev
+```
 
 ## Documentation
 
-The documentation is divided into several sections:
-
-- [Self-hosting](https://github.com/ianlucas/cs2-inventory-simulator/blob/main/docs/self-hosting.md)
-- [Rules](https://github.com/ianlucas/cs2-inventory-simulator/blob/main/docs/rules.md)
-- [API for Developers](https://github.com/ianlucas/cs2-inventory-simulator/blob/main/docs/api.md)
+- [Hosting it on Cloudflare](docs/self-hosting.md)
+- [Rules](docs/rules.md)
+- [API](docs/api.md)

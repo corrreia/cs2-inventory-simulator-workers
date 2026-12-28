@@ -1,6 +1,6 @@
 # Self-hosting on Cloudflare Workers
 
-Inventory Simulator runs as a React Router application on Cloudflare Workers. It uses Workers Static Assets for media, Cloudflare D1 for durable data, Drizzle for SQL access, signed cookies for sessions, and Workers Rate Limiting bindings for public mutation endpoints.
+The site runs as a React Router application on Cloudflare Workers. It uses Workers Static Assets for media, Cloudflare D1 for durable data, Drizzle for SQL access, signed cookies for sessions, and Workers Rate Limiting bindings for public mutation endpoints.
 
 No Cron Triggers, Queues, KV namespaces, R2 buckets, or always-running background processes are required.
 
@@ -73,7 +73,7 @@ Local D1 data is stored under `.wrangler/` and is not committed.
    npm run deploy
    ```
 
-The build generates per-language JSON under `public/translations/`. These generated files and the checked-in media under `public/` are uploaded as Workers Static Assets and are not part of the Worker script bundle.
+The build generates per-language JSON under `public/translations/` and item prices under `public/economy-prices/`. These generated files and the checked-in media under `public/` are uploaded as Workers Static Assets and are not part of the Worker script bundle.
 
 ## Migrating an existing PostgreSQL installation
 

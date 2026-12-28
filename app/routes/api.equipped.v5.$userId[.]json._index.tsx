@@ -5,13 +5,14 @@
 
 import { api } from "~/api.server";
 import { middleware } from "~/middleware.server";
-import { getRules } from "~/models/rule";
 import {
   inventoryItemEquipHideModel,
-  inventoryItemEquipHideType
+  inventoryItemEquipHideType,
+  Rule
 } from "~/models/rule.server";
 import { handleUserCachedResponse } from "~/models/user-cache.server";
-import { generate } from "~/utils/inventory-equipped-v5";
+import { getActiveUserLoadout } from "~/models/user-loadout.server";
+import { generate } from "~/shared/inventory-equipped-v5";
 import type { Route } from "./+types/api.equipped.v5.$userId[.]json._index";
 
 export const ApiEquippedV5UserIdJsonUrl = "/api/equipped/v5/$userId.json";
@@ -19,7 +20,7 @@ export const ApiEquippedV5UserIdJsonUrl = "/api/equipped/v5/$userId.json";
 export const loader = api(
   async ({ params: { userId }, request }: Route.LoaderArgs) => {
     await middleware(request, userId);
-    const rules = await getRules(
+    const rules = await Rule.getMany(
       {
         inventoryItemEquipHideModel,
         inventoryItemEquipHideType
@@ -32,11 +33,15 @@ export const loader = api(
     ].join(";");
     return await handleUserCachedResponse({
       args,
-      generate(inventory) {
-        return generate(inventory, {
-          models: rules.inventoryItemEquipHideModel,
-          types: rules.inventoryItemEquipHideType
-        });
+      async generate(inventory) {
+        return generate(
+          inventory,
+          {
+            models: rules.inventoryItemEquipHideModel,
+            types: rules.inventoryItemEquipHideType
+          },
+          await getActiveUserLoadout(userId, inventory)
+        );
       },
       throwBody: {},
       url: ApiEquippedV5UserIdJsonUrl,

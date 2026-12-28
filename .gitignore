@@ -10,6 +10,7 @@
 !.dev.vars.example
 *.tsbuildinfo
 /build/
+/public/economy-prices/
 /public/translations/
 /drizzle/import.*
 node_modules/

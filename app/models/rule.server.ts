@@ -9,7 +9,7 @@ import {
   CS2_MAX_STICKERS,
   fail
 } from "@ianlucas/cs2-lib";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "~/db.server";
 import {
@@ -21,7 +21,11 @@ import {
 } from "~/db/schema.server";
 import { STEAM_API_KEY, STEAM_CALLBACK_URL, VIEWER_KEY } from "~/env.server";
 import { getRequestContext } from "~/request-context.server";
-import { resolveMaxAttachments } from "~/utils/attachments";
+import { resolveLimit } from "~/shared/number";
+
+type RuleValues<T extends Record<string, Rule<string, unknown>>> = {
+  [K in keyof T]: T[K]["defaultValue"];
+};
 
 class RuleFor<RuleValue> {
   constructor(private value: Promise<RuleValue>) {}
@@ -41,75 +45,47 @@ class RuleFor<RuleValue> {
   }
 }
 
-export async function loadRuleStrings(names: string[], userId?: string) {
-  const context = getRequestContext();
-  if (context === undefined) {
-    return queryRuleStrings(names, userId);
-  }
+// A page needs dozens of rules, so they are all read at once and kept for the
+// request. They aren't filtered by name: D1 allows 100 bound values per query.
+function loadRuleStrings(userId?: string) {
+  const cache = getRequestContext()?.ruleValues;
   const cacheKey = userId ?? "";
-  let values = context.ruleValues.get(cacheKey);
-  if (values === undefined) {
-    values = queryRuleStrings(
-      Rule.instances.map((rule) => rule.name),
-      userId
-    );
-    context.ruleValues.set(cacheKey, values);
+  const cached = cache?.get(cacheKey);
+  if (cached !== undefined) {
+    return cached;
   }
-  const resolved = await values;
-  return new Map(
-    names.flatMap((name) => {
-      const value = resolved.get(name);
-      return value === undefined ? [] : [[name, value] as const];
-    })
-  );
+  const values = queryRuleStrings(userId);
+  cache?.set(cacheKey, values);
+  return values;
 }
 
-async function queryRuleStrings(names: string[], userId?: string) {
-  if (names.length === 0) {
-    return new Map<string, string>();
-  }
-
-  const globalRows = await db
-    .select({ name: rules.name, value: rules.value })
-    .from(rules)
-    .where(inArray(rules.name, names));
-  const values = new Map(globalRows.map(({ name, value }) => [name, value]));
-
-  if (userId === undefined) {
-    return values;
-  }
-
-  const [topGroup] = await db
-    .select({ id: groups.id })
-    .from(userGroups)
-    .innerJoin(groups, eq(groups.id, userGroups.groupId))
-    .where(eq(userGroups.userId, userId))
-    .orderBy(desc(groups.priority))
-    .limit(1);
-  if (topGroup !== undefined) {
-    const groupRows = await db
-      .select({ name: groupRules.name, value: groupRules.value })
-      .from(groupRules)
-      .where(
-        and(
-          eq(groupRules.groupId, topGroup.id),
-          inArray(groupRules.name, names)
-        )
-      );
-    for (const row of groupRows) {
-      values.set(row.name, row.value);
-    }
-  }
-
-  const userRows = await db
-    .select({ name: userRules.name, value: userRules.value })
-    .from(userRules)
-    .where(and(eq(userRules.userId, userId), inArray(userRules.name, names)));
-  for (const row of userRows) {
-    values.set(row.name, row.value);
-  }
-
-  return values;
+async function queryRuleStrings(userId?: string) {
+  const [ruleRows, groupRows, userRows] = await Promise.all([
+    db.select({ name: rules.name, value: rules.value }).from(rules),
+    // Later rows win, so each rule ends up with the override of the
+    // highest-priority group that has one.
+    userId !== undefined
+      ? db
+          .select({ name: groupRules.name, value: groupRules.value })
+          .from(groupRules)
+          .innerJoin(userGroups, eq(userGroups.groupId, groupRules.groupId))
+          .innerJoin(groups, eq(groups.id, groupRules.groupId))
+          .where(eq(userGroups.userId, userId))
+          .orderBy(asc(groups.priority), desc(groups.id))
+      : [],
+    userId !== undefined
+      ? db
+          .select({ name: userRules.name, value: userRules.value })
+          .from(userRules)
+          .where(eq(userRules.userId, userId))
+      : []
+  ]);
+  return new Map(
+    [...ruleRows, ...groupRows, ...userRows].map(({ name, value }) => [
+      name,
+      value
+    ])
+  );
 }
 
 export class Rule<RuleName extends string, RuleValue> {
@@ -226,16 +202,26 @@ export class Rule<RuleName extends string, RuleValue> {
       });
   }
 
+  static async getMany<T extends Record<string, Rule<string, unknown>>>(
+    rules: T,
+    userId?: string
+  ): Promise<RuleValues<T>> {
+    const values = await loadRuleStrings(userId);
+    return Object.fromEntries(
+      Object.entries(rules).map(([key, rule]) => [
+        key,
+        rule.resolve(values.get(rule.name))
+      ])
+    ) as RuleValues<T>;
+  }
+
   async get() {
-    const values = await loadRuleStrings([this.name]);
-    return this.resolve(values.get(this.name));
+    return (await Rule.getMany({ rule: this })).rule;
   }
 
   for(userId: string): RuleFor<RuleValue> {
     return new RuleFor(
-      loadRuleStrings([this.name], userId).then((values) =>
-        this.resolve(values.get(this.name))
-      )
+      Rule.getMany({ rule: this }, userId).then(({ rule }) => rule)
     );
   }
 }
@@ -252,10 +238,22 @@ export const inventoryStorageUnitMaxItems = new Rule({
   defaultValue: 32
 });
 
+export const inventoryMaxLoadouts = new Rule({
+  name: "inventoryMaxLoadouts",
+  type: "number",
+  defaultValue: 10
+});
+
 export const inventoryInactivityResetDays = new Rule({
   name: "inventoryInactivityResetDays",
   type: "number",
   defaultValue: 0
+});
+
+export const inventoryAllowProfile = new Rule({
+  name: "inventoryAllowProfile",
+  type: "boolean",
+  defaultValue: true
 });
 
 export const appLogoUrl = new Rule({
@@ -384,48 +382,18 @@ export const editHideId = new Rule({
   defaultValue: [] as number[]
 });
 
-export const inventoryItemAllowApplyPatch = new Rule({
-  name: "inventoryItemAllowApplyPatch",
-  type: "boolean",
-  defaultValue: true
-});
-
-export const inventoryItemAllowRemovePatch = new Rule({
-  name: "inventoryItemAllowRemovePatch",
-  type: "boolean",
-  defaultValue: true
-});
-
-export const inventoryItemAllowApplySticker = new Rule({
-  name: "inventoryItemAllowApplySticker",
-  type: "boolean",
-  defaultValue: true
-});
-
-export const inventoryItemAllowScrapeSticker = new Rule({
-  name: "inventoryItemAllowScrapeSticker",
-  type: "boolean",
-  defaultValue: true
-});
-
-export const inventoryItemAllowRemoveSticker = new Rule({
-  name: "inventoryItemAllowRemoveSticker",
-  type: "boolean",
-  defaultValue: true
-});
-
 export const inventoryItemMaxPatches = new Rule({
   name: "inventoryItemMaxPatches",
   type: "number",
   defaultValue: -1,
-  transform: (value) => resolveMaxAttachments(value, CS2_MAX_PATCHES)
+  transform: (value) => resolveLimit(value, CS2_MAX_PATCHES)
 });
 
 export const inventoryItemMaxStickers = new Rule({
   name: "inventoryItemMaxStickers",
   type: "number",
   defaultValue: -1,
-  transform: (value) => resolveMaxAttachments(value, CS2_MAX_STICKERS)
+  transform: (value) => resolveLimit(value, CS2_MAX_STICKERS)
 });
 
 export const inventoryItemAllowShare = new Rule({
@@ -446,12 +414,6 @@ export const inventoryItemEquipHideModel = new Rule({
   defaultValue: [] as string[]
 });
 
-export const inventoryItemAllowUnlockContainer = new Rule({
-  name: "inventoryItemAllowUnlockContainer",
-  type: "boolean",
-  defaultValue: true
-});
-
 export const appCacheInventory = new Rule({
   name: "appCacheInventory",
   type: "boolean",
@@ -470,6 +432,18 @@ export const craftAllowSeed = new Rule({
   defaultValue: true
 });
 
+export const craftAllowStyle = new Rule({
+  name: "craftAllowStyle",
+  type: "boolean",
+  defaultValue: true
+});
+
+export const craftAllowUpgradeLevel = new Rule({
+  name: "craftAllowUpgradeLevel",
+  type: "boolean",
+  defaultValue: true
+});
+
 export const craftAllowWear = new Rule({
   name: "craftAllowWear",
   type: "boolean",
@@ -478,6 +452,12 @@ export const craftAllowWear = new Rule({
 
 export const craftAllowStatTrak = new Rule({
   name: "craftAllowStatTrak",
+  type: "boolean",
+  defaultValue: true
+});
+
+export const craftAllowSouvenir = new Rule({
+  name: "craftAllowSouvenir",
   type: "boolean",
   defaultValue: true
 });
@@ -572,6 +552,18 @@ export const editAllowSeed = new Rule({
   defaultValue: true
 });
 
+export const editAllowStyle = new Rule({
+  name: "editAllowStyle",
+  type: "boolean",
+  defaultValue: true
+});
+
+export const editAllowUpgradeLevel = new Rule({
+  name: "editAllowUpgradeLevel",
+  type: "boolean",
+  defaultValue: true
+});
+
 export const editAllowWear = new Rule({
   name: "editAllowWear",
   type: "boolean",
@@ -580,6 +572,12 @@ export const editAllowWear = new Rule({
 
 export const editAllowStatTrak = new Rule({
   name: "editAllowStatTrak",
+  type: "boolean",
+  defaultValue: true
+});
+
+export const editAllowSouvenir = new Rule({
+  name: "editAllowSouvenir",
   type: "boolean",
   defaultValue: true
 });
@@ -677,7 +675,7 @@ export const appHideAuth = new Rule({
 export const viewerEnabled = new Rule({
   name: "viewerEnabled",
   type: "boolean",
-  defaultValue: false
+  defaultValue: true
 });
 
 export const viewerAttachmentsOnly = new Rule({
@@ -712,12 +710,6 @@ export const craftAllowImportInspectLink = new Rule({
 
 export const apiPublicStatTrakIncrement = new Rule({
   name: "apiPublicStatTrakIncrement",
-  type: "boolean",
-  defaultValue: false
-});
-
-export const apiPublicSprayConsume = new Rule({
-  name: "apiPublicSprayConsume",
   type: "boolean",
   defaultValue: false
 });

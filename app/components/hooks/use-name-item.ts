@@ -9,7 +9,7 @@ import {
   CS2ItemType
 } from "@ianlucas/cs2-lib";
 import { useTranslate } from "~/components/app-context";
-import { has } from "~/utils/misc";
+import { has } from "~/shared/misc";
 
 const ITEM_TYPES_WITHOUT_NAME: CS2ItemType[] = [
   CS2ItemType.Collectible,
@@ -41,10 +41,18 @@ export function nameItemFactory(translate: ReturnType<typeof useTranslate>) {
       inventoryItem?.statTrak !== undefined
         ? `${translate("InventoryItemStatTrak")} `
         : "";
+    const highlight =
+      inventoryItem?.highlight !== undefined
+        ? inventoryItem.economy.getById(inventoryItem.highlight)
+        : undefined;
+    const souvenir =
+      inventoryItem?.souvenir === true || highlight !== undefined
+        ? `${translate("InventoryItemSouvenir")} `
+        : "";
     const quality = item.isMelee() && !item.isDefault ? "★ " : "";
     let [model, ...names] = item.name.split("|").map((s) => s.trim());
-    let name = names.join(" | ");
-    model = `${quality}${statTrak}${model}`;
+    let name = [...names, highlight?.name].filter(has).join(" | ");
+    model = `${quality}${statTrak}${souvenir}${model}`;
     if (
       item.isGraffiti() &&
       item.hasCharges() &&
@@ -52,8 +60,8 @@ export function nameItemFactory(translate: ReturnType<typeof useTranslate>) {
     ) {
       model = translate("ItemSealedGraffiti");
     }
-    if (item.isAgent()) {
-      [model, name] = name.split(" | ");
+    if (item.isAgent() && has(name)) {
+      [model, name = ""] = name.split(" | ");
     } else if (ITEM_TYPES_WITHOUT_NAME.includes(item.type)) {
       model = name;
       name = "";

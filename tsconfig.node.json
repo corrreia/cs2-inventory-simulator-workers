@@ -11,6 +11,7 @@
   ],
   "compilerOptions": {
     "types": ["node"],
+    "paths": { "~/*": ["./app/*"] },
     "lib": ["ES2022"],
     "target": "ES2022",
     "module": "ES2022",

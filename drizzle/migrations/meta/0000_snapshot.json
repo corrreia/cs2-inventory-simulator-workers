@@ -40,9 +40,7 @@
       "indexes": {
         "ApiAuthToken_userId_idx": {
           "name": "ApiAuthToken_userId_idx",
-          "columns": [
-            "userId"
-          ],
+          "columns": ["userId"],
           "isUnique": false
         }
       },
@@ -51,12 +49,8 @@
           "name": "ApiAuthToken_credentialApiKey_ApiCredential_apiKey_fk",
           "tableFrom": "ApiAuthToken",
           "tableTo": "ApiCredential",
-          "columnsFrom": [
-            "credentialApiKey"
-          ],
-          "columnsTo": [
-            "apiKey"
-          ],
+          "columnsFrom": ["credentialApiKey"],
+          "columnsTo": ["apiKey"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -64,12 +58,8 @@
           "name": "ApiAuthToken_userId_User_id_fk",
           "tableFrom": "ApiAuthToken",
           "tableTo": "User",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -156,12 +146,8 @@
           "name": "GroupRule_groupId_Group_id_fk",
           "tableFrom": "GroupRule",
           "tableTo": "Group",
-          "columnsFrom": [
-            "groupId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["groupId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -169,22 +155,15 @@
           "name": "GroupRule_name_Rule_name_fk",
           "tableFrom": "GroupRule",
           "tableTo": "Rule",
-          "columnsFrom": [
-            "name"
-          ],
-          "columnsTo": [
-            "name"
-          ],
+          "columnsFrom": ["name"],
+          "columnsTo": ["name"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "GroupRule_groupId_name_pk": {
-          "columns": [
-            "groupId",
-            "name"
-          ],
+          "columns": ["groupId", "name"],
           "name": "GroupRule_groupId_name_pk"
         }
       },
@@ -272,12 +251,8 @@
           "name": "UserGroup_groupId_Group_id_fk",
           "tableFrom": "UserGroup",
           "tableTo": "Group",
-          "columnsFrom": [
-            "groupId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["groupId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -285,22 +260,15 @@
           "name": "UserGroup_userId_User_id_fk",
           "tableFrom": "UserGroup",
           "tableTo": "User",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "UserGroup_groupId_userId_pk": {
-          "columns": [
-            "groupId",
-            "userId"
-          ],
+          "columns": ["groupId", "userId"],
           "name": "UserGroup_groupId_userId_pk"
         }
       },
@@ -357,9 +325,7 @@
       "indexes": {
         "UserInventoryRecovery_userId_idx": {
           "name": "UserInventoryRecovery_userId_idx",
-          "columns": [
-            "userId"
-          ],
+          "columns": ["userId"],
           "isUnique": false
         }
       },
@@ -368,12 +334,8 @@
           "name": "UserInventoryRecovery_userId_User_id_fk",
           "tableFrom": "UserInventoryRecovery",
           "tableTo": "User",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -448,12 +410,8 @@
           "name": "UserPreference_userId_User_id_fk",
           "tableFrom": "UserPreference",
           "tableTo": "User",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -493,12 +451,8 @@
           "name": "UserRule_name_Rule_name_fk",
           "tableFrom": "UserRule",
           "tableTo": "Rule",
-          "columnsFrom": [
-            "name"
-          ],
-          "columnsTo": [
-            "name"
-          ],
+          "columnsFrom": ["name"],
+          "columnsTo": ["name"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -506,22 +460,15 @@
           "name": "UserRule_userId_User_id_fk",
           "tableFrom": "UserRule",
           "tableTo": "User",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "UserRule_name_userId_pk": {
-          "columns": [
-            "name",
-            "userId"
-          ],
+          "columns": ["name", "userId"],
           "name": "UserRule_name_userId_pk"
         }
       },
@@ -603,9 +550,7 @@
       "indexes": {
         "User_syncedAt_idx": {
           "name": "User_syncedAt_idx",
-          "columns": [
-            "syncedAt"
-          ],
+          "columns": ["syncedAt"],
           "isUnique": false
         }
       },

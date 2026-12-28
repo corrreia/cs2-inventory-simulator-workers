@@ -14,7 +14,7 @@ import {
   parseInspectLink
 } from "@ianlucas/cs2-lib-inspect";
 import z from "zod";
-import { api } from "~/api.server";
+import { api, parseJsonBody } from "~/api.server";
 import { getUserIdFromRequest } from "~/auth.server";
 import { usePostFetcher } from "~/components/hooks/use-post-fetcher";
 import { fetchCSFloatItemInfo } from "~/csfloat.server";
@@ -31,7 +31,7 @@ import {
   methodNotAllowed,
   tooManyRequests
 } from "~/responses.server";
-import { isValidInspectLink } from "~/utils/economy";
+import { isValidInspectLink } from "~/shared/economy";
 import type { Route } from "./+types/api.action.import-inspect-link";
 
 async function enforceMaxAttachments(
@@ -67,7 +67,7 @@ export const action = api(async ({ request }: Route.ActionArgs) => {
     .object({
       inspectLink: z.string().refine((value) => isValidInspectLink(value))
     })
-    .parse(await request.json());
+    .parse(await parseJsonBody(request));
   let item: CS2BaseInventoryItem;
   if (isSteamInspectLink(inspectLink)) {
     item = parseCSFloatItemInfo(

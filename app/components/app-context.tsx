@@ -11,42 +11,60 @@ import {
 } from "@ianlucas/cs2-lib";
 import {
   ContextType,
+  Dispatch,
   ReactNode,
+  SetStateAction,
   createContext,
   useContext,
   useEffect,
-  useMemo
+  useMemo,
+  useRef,
+  useState
 } from "react";
 import { useInventoryFilterState } from "~/components/hooks/use-inventory-filter-state";
 import { useInventoryState } from "~/components/hooks/use-inventory-state";
 import { useTranslation } from "~/components/hooks/use-translation";
 import { SyncAction } from "~/data/sync";
-import type { loader } from "~/root";
-import { pushToSync, sync } from "~/sync";
-import { updateEconomyLanguage } from "~/utils/economy";
-import {
-  getCharmDetachmentsToDisplay,
-  getFreeItemsToDisplay
-} from "~/utils/inventory";
 import {
   cacheInventoryData,
   getCachedInventoryData,
   getSanitizedCachedInventoryData
-} from "~/utils/inventory-cached-data";
+} from "~/inventory-storage";
+import type { loader } from "~/root";
+import { updateEconomyLanguage } from "~/shared/economy";
+import { createInventory, getFreeItemsToDisplay } from "~/shared/inventory";
+import {
+  EquippedInventory,
+  createEquippedInventory
+} from "~/shared/inventory-equipped";
 import {
   TransformedInventoryItems,
   sortItemsByEquipped,
   transform
-} from "~/utils/inventory-transform";
-import { SerializeFrom } from "~/utils/misc";
-import { cacheAuthenticatedUserId } from "~/utils/user-cached-data";
+} from "~/shared/inventory-transform";
+import { getInventoryItemIds } from "~/shared/loadout";
+import { SerializeFrom } from "~/shared/misc";
+import {
+  UserLoadout,
+  UserLoadouts,
+  detachMissingItems,
+  detachRemovedItems,
+  getActiveLoadout
+} from "~/shared/user-loadouts";
+import { pushToSync, sync } from "~/sync";
+import { cacheAuthenticatedUserId } from "~/user-storage";
+import { viewerClientAvailability } from "~/viewer-client-availability";
 
 const AppContext = createContext<
   | ({
+      activeLoadout: UserLoadout | undefined;
+      equipped: EquippedInventory;
       inventory: CS2Inventory;
       inventoryFilter: ReturnType<typeof useInventoryFilterState>;
       items: TransformedInventoryItems;
+      loadouts: UserLoadouts | undefined;
       setInventory: (value: CS2Inventory) => void;
+      setLoadouts: Dispatch<SetStateAction<UserLoadouts | undefined>>;
       translation: ReturnType<typeof useTranslation>;
     } & SerializeFrom<typeof loader>)
   | null
@@ -88,6 +106,15 @@ export function useInventoryFilter() {
   return useAppContext().inventoryFilter;
 }
 
+export function useActiveLoadout() {
+  return useAppContext().activeLoadout;
+}
+
+/** What the game equips, with the active loadout taking over the inventory. */
+export function useEquippedInventory() {
+  return useAppContext().equipped;
+}
+
 export function AppProvider({
   children,
   preferences,
@@ -95,7 +122,15 @@ export function AppProvider({
   user
 }: Omit<
   NonNullable<ContextType<typeof AppContext>>,
-  "inventory" | "inventoryFilter" | "items" | "translation" | "setInventory"
+  | "activeLoadout"
+  | "equipped"
+  | "inventory"
+  | "inventoryFilter"
+  | "items"
+  | "loadouts"
+  | "setInventory"
+  | "setLoadouts"
+  | "translation"
 > & {
   children: ReactNode;
 }) {
@@ -106,17 +141,41 @@ export function AppProvider({
     maxItems: rules.inventoryMaxItems,
     storageUnitMaxItems: rules.inventoryStorageUnitMaxItems
   } satisfies Partial<CS2InventorySpec>;
-  const [inventory, setInventory, reactSetInventory] = useInventoryState(
-    () => new CS2Inventory(inventorySpec)
+  const [inventory, setInventoryState, reactSetInventory] = useInventoryState(
+    () => createInventory(inventorySpec)
   );
+  const [loadouts, setLoadouts] = useState(() =>
+    user?.loadouts !== undefined
+      ? detachMissingItems(user.loadouts, inventory)
+      : undefined
+  );
+  const itemIdsRef = useRef<Map<number, number>>(null);
+  itemIdsRef.current ??= getInventoryItemIds(inventory);
   const inventoryFilter = useInventoryFilterState();
   const translation = useTranslation({
+    itemLanguage: preferences.itemLanguage ?? preferences.language,
     language: preferences.language
   });
+
+  // Inventory changes mutate the instance in place, so the item ids from the
+  // previous change are what tells removed items apart.
+  function setInventory(value: CS2Inventory) {
+    const previousItemIds = ensure(itemIdsRef.current);
+    const itemIds = getInventoryItemIds(value);
+    itemIdsRef.current = itemIds;
+    setInventoryState(value);
+    setLoadouts(
+      (state) => state && detachRemovedItems(state, itemIds, previousItemIds)
+    );
+  }
 
   useEffect(() => {
     CS2Economy.baseUrl = rules.assetsBaseUrl ?? CS2Economy.baseUrl;
   }, [rules.assetsBaseUrl]);
+
+  useEffect(() => {
+    viewerClientAvailability.setServerStatus(rules.viewer);
+  }, [rules.viewer]);
 
   useEffect(() => {
     cacheInventoryData(inventory.stringify());
@@ -132,7 +191,7 @@ export function AppProvider({
             data: cachedData
           });
           setInventory(
-            new CS2Inventory({
+            createInventory({
               ...inventorySpec,
               data: cachedData
             })
@@ -146,14 +205,30 @@ export function AppProvider({
 
   useEffect(() => {
     updateEconomyLanguage(translation.items);
-    reactSetInventory(
-      (inventory) =>
-        new CS2Inventory({
-          ...inventorySpec,
-          data: inventory.getData()
-        })
+    reactSetInventory((inventory) =>
+      createInventory({
+        ...inventorySpec,
+        data: inventory.getData()
+      })
     );
   }, [translation.items]);
+
+  const activeLoadout =
+    loadouts !== undefined ? getActiveLoadout(loadouts) : undefined;
+
+  const equipped = useMemo(
+    () =>
+      createEquippedInventory(inventory, activeLoadout?.loadout, {
+        models: rules.inventoryItemEquipHideModel,
+        types: rules.inventoryItemEquipHideType
+      }),
+    [
+      inventory,
+      activeLoadout?.loadout,
+      rules.inventoryItemEquipHideModel,
+      rules.inventoryItemEquipHideType
+    ]
+  );
 
   const items = useMemo(
     () =>
@@ -161,24 +236,17 @@ export function AppProvider({
         ? sortItemsByEquipped
         : inventoryFilter.sortItems)(
         // Inventory Items
-        inventory.getAll().map((item) =>
-          transform(item, {
-            models: rules.inventoryItemEquipHideModel,
-            types: rules.inventoryItemEquipHideType
-          })
-        ),
+        inventory
+          .getAll()
+          .map((item) => transform(item, equipped.getFlags(item.uid))),
         // Default Game Items
-        [
-          ...getFreeItemsToDisplay(preferences.hideFreeItems),
-          ...getCharmDetachmentsToDisplay(inventory)
-        ]
+        getFreeItemsToDisplay(preferences.hideFreeItems)
       ),
     [
+      equipped,
       inventory,
       preferences.hideFreeItems,
       preferences.hideFilters,
-      rules.inventoryItemEquipHideModel,
-      rules.inventoryItemEquipHideType,
       inventoryFilter.sortItems
     ]
   );
@@ -186,13 +254,17 @@ export function AppProvider({
   return (
     <AppContext.Provider
       value={{
+        activeLoadout,
+        equipped,
         inventory,
         inventoryFilter,
         items,
+        loadouts,
         translation: translation,
         preferences,
         rules,
         setInventory,
+        setLoadouts,
         user
       }}
     >

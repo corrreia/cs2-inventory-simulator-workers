@@ -9,7 +9,8 @@ import {
   integer,
   primaryKey,
   sqliteTable,
-  text
+  text,
+  type AnySQLiteColumn
 } from "drizzle-orm/sqlite-core";
 
 const timestamp = (name: string) => integer(name, { mode: "timestamp_ms" });
@@ -19,6 +20,10 @@ export const users = sqliteTable(
   "User",
   {
     id: text("id").primaryKey(),
+    activeLoadoutId: text("activeLoadoutId").references(
+      (): AnySQLiteColumn => userLoadouts.id,
+      { onDelete: "set null" }
+    ),
     avatar: text("avatar").notNull(),
     createdAt: timestamp("createdAt").notNull().default(now),
     inventoryRevision: integer("inventoryRevision").notNull().default(0),
@@ -29,6 +34,21 @@ export const users = sqliteTable(
     updatedAt: timestamp("updatedAt").notNull().default(now)
   },
   (table) => [index("User_syncedAt_idx").on(table.syncedAt)]
+);
+
+export const userLoadouts = sqliteTable(
+  "UserLoadout",
+  {
+    createdAt: timestamp("createdAt").notNull().default(now),
+    data: text("data").notNull(),
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    updatedAt: timestamp("updatedAt").notNull().default(now),
+    userId: text("userId")
+      .notNull()
+      .references((): AnySQLiteColumn => users.id, { onDelete: "cascade" })
+  },
+  (table) => [index("UserLoadout_userId_idx").on(table.userId)]
 );
 
 export const userInventoryRecoveries = sqliteTable(
@@ -51,6 +71,7 @@ export const userPreferences = sqliteTable("UserPreference", {
   hideFilters: text("hideFilters"),
   hideFreeItems: text("hideFreeItems"),
   hideNewItemLabel: text("hideNewItemLabel"),
+  itemLanguage: text("itemLanguage"),
   language: text("language"),
   prefer2dStickerEditor: text("prefer2dStickerEditor"),
   statsForNerds: text("statsForNerds"),
@@ -66,21 +87,6 @@ export const apiCredentials = sqliteTable("ApiCredential", {
   scope: text("scope"),
   updatedAt: timestamp("updatedAt").notNull().default(now)
 });
-
-export const apiAuthTokens = sqliteTable(
-  "ApiAuthToken",
-  {
-    createdAt: timestamp("createdAt").notNull().default(now),
-    credentialApiKey: text("credentialApiKey")
-      .notNull()
-      .references(() => apiCredentials.apiKey, { onDelete: "cascade" }),
-    token: text("token").primaryKey(),
-    userId: text("userId")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" })
-  },
-  (table) => [index("ApiAuthToken_userId_idx").on(table.userId)]
-);
 
 export const rules = sqliteTable("Rule", {
   name: text("name").primaryKey(),

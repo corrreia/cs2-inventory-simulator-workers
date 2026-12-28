@@ -15,14 +15,18 @@ import {
 import clsx from "clsx";
 import {
   type PointerEvent,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState
 } from "react";
-import { range } from "~/utils/number";
+import { range } from "~/shared/number";
 import { useRules, useTranslate } from "./app-context";
-import { AppliedStickerEditor } from "./applied-sticker-editor";
+import {
+  AppliedStickerEditor,
+  type AppliedStickerData
+} from "./applied-sticker-editor";
 import {
   AttachmentEditorDrawer,
   AttachmentSlotsDrawer,
@@ -143,12 +147,12 @@ function Sticker3dEditorOverlay({
   const viewerStatus = useViewerStatus(api);
 
   useEffect(() => {
-    if (viewerStatus !== "unavailable") {
+    if (!viewerStatus.isUnavailable) {
       return;
     }
     onChangeRef.current(toRecord(stickersRef.current));
     onCloseRef.current();
-  }, [viewerStatus]);
+  }, [viewerStatus.isUnavailable]);
 
   useEffect(() => {
     if (api === undefined) {
@@ -242,6 +246,16 @@ function Sticker3dEditorOverlay({
     }
   }
 
+  const handleSelectRef = useRef(handleSelect);
+  useEffect(() => {
+    handleSelectRef.current = handleSelect;
+  });
+  const handleSelectSticker = useCallback(
+    (item: CS2EconomyItem) => handleSelectRef.current(item),
+    []
+  );
+  const handleSelectClose = useCallback(() => setSelecting(undefined), []);
+
   function handleRemove(index: number) {
     const next = stickers.filter((_, i) => i !== index);
     stageStickers(next);
@@ -266,13 +280,7 @@ function Sticker3dEditorOverlay({
   }
 
   function handleEdit(index: number) {
-    return function handleEdit(data: {
-      rotation: number;
-      schema: number;
-      wear: number;
-      x: number;
-      y: number;
-    }) {
+    return function handleEdit(data: AppliedStickerData) {
       const current = stickers[index];
       if (current === undefined) {
         return;
@@ -505,7 +513,7 @@ function Sticker3dEditorOverlay({
               isHidePreview
               isResetPlacementOnSchema
               item={CS2Economy.getById(selectedSticker.id)}
-              key={`${selected}-${formVersion}`}
+              key={selected}
               onChange={handleEdit(selected)}
               slot={selected}
               stickers={toRecord(stickers)}
@@ -516,6 +524,7 @@ function Sticker3dEditorOverlay({
                 x: selectedSticker.x ?? 0,
                 y: selectedSticker.y ?? 0
               }}
+              valueRevision={formVersion}
             />
           </div>
         </AttachmentEditorDrawer>
@@ -541,8 +550,8 @@ function Sticker3dEditorOverlay({
       </div>
       <SelectStickerModal
         hidden={selecting === undefined}
-        onClose={() => setSelecting(undefined)}
-        onSelect={handleSelect}
+        onClose={handleSelectClose}
+        onSelect={handleSelectSticker}
         stickerFilter={stickerFilter}
       />
     </ViewerOverlay>

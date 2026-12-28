@@ -6,28 +6,11 @@
 import { useState } from "react";
 
 export function useInspectItem() {
-  const [inspectItem, setInspectItem] = useState<{
-    uid: number;
-  }>();
-
-  function handleInspectItem(uid: number) {
-    return setInspectItem({ uid });
-  }
-
-  function closeInspectItem() {
-    return setInspectItem(undefined);
-  }
-
-  function isInspectingItem(
-    state: typeof inspectItem
-  ): state is NonNullable<typeof inspectItem> {
-    return state !== undefined;
-  }
+  const [inspectItem, setInspectItem] = useState<{ uid: number }>();
 
   return {
-    closeInspectItem,
-    handleInspectItem,
-    inspectItem,
-    isInspectingItem
+    closeInspectItem: () => setInspectItem(undefined),
+    handleInspectItem: (uid: number) => setInspectItem({ uid }),
+    inspectItem
   };
 }

@@ -3,20 +3,24 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { CS2Economy, CS2EconomyItem, CS2_ITEMS } from "@ianlucas/cs2-lib";
-import { english } from "@ianlucas/cs2-lib/translations";
+import { CS2Economy, CS2EconomyItem } from "@ianlucas/cs2-lib";
 import { describe, expect, test } from "vitest";
-import { createFakeInventoryItem } from "~/utils/inventory";
-import { has } from "~/utils/misc";
+import {
+  createFakeInventoryItem,
+  createFakeInventoryItemFromBase
+} from "~/shared/inventory";
+import { has } from "~/shared/misc";
+import { loadEconomy } from "~/test-utils";
 import { nameItemFactory } from "./use-name-item";
 
-CS2Economy.load({
-  items: CS2_ITEMS,
-  language: english
-});
+loadEconomy();
 
 const translate = (token: string) =>
-  token === "ItemSealedGraffiti" ? "Sealed Graffiti" : "statTrak™";
+  token === "ItemSealedGraffiti"
+    ? "Sealed Graffiti"
+    : token === "InventoryItemSouvenir"
+      ? "Souvenir"
+      : "statTrak™";
 const nameItem = nameItemFactory(translate);
 const nameItemString = (...args: Parameters<typeof nameItem>) =>
   nameItem(...args)
@@ -31,6 +35,7 @@ const HAND_WRAPS_STOCK_ITEM = CS2Economy.getById(62);
 const HAND_WRAPS_SLAUGHTER_ITEM = CS2Economy.getById(1741);
 const STICKER_ENCE_RIO_2022_ITEM = CS2Economy.getById(7241);
 const SPECIAL_AGENT_AVA_FBI_ITEM = CS2Economy.getById(8632);
+const DEFAULT_CT_AGENT_ITEM = CS2Economy.getById(28169);
 const PATCH_DRAGON_ITEM = CS2Economy.getById(8561);
 const MUSIC_KIT_DESERT_FIRE_ITEM = CS2Economy.getById(1786);
 const GRAFFITI_EZ_ITEM = CS2Economy.getById(9549);
@@ -310,4 +315,52 @@ describe("test useNameItem hook", () => {
       ["Storage Unit", '"CustomName"']
     );
   });
+
+  test("default agents keep their whole name", () => {
+    expect(nameItem(DEFAULT_CT_AGENT_ITEM)).toEqual(["Default CT Agent", ""]);
+    expect(nameItem(DEFAULT_CT_AGENT_ITEM, "inventory-name")).toEqual([
+      "Default CT Agent",
+      ""
+    ]);
+    expect(nameItemString(DEFAULT_CT_AGENT_ITEM, "editor-name")).toBe(
+      "Default CT Agent"
+    );
+    expect(nameItemString(DEFAULT_CT_AGENT_ITEM, "craft-name")).toBe(
+      "Default CT Agent"
+    );
+  });
+});
+
+test("a souvenir is named with the Souvenir prefix", () => {
+  const souvenir = createFakeInventoryItem(AK47_ASIIMOV_ITEM, {
+    souvenir: true
+  });
+  expect(nameItemString(souvenir)).toBe("Souvenir AK-47 | Asiimov");
+  expect(nameItemString(souvenir, "inventory-name")).toBe(
+    "Souvenir AK-47 | Asiimov"
+  );
+});
+
+test("a charm with a highlight is a souvenir named after its highlight", () => {
+  const charm = CS2Economy.getById(14163);
+  const highlight = charm.getHighlights()[0];
+  const item = createFakeInventoryItemFromBase({
+    highlight: highlight.id,
+    id: charm.id
+  });
+  expect(nameItemString(item)).toBe(
+    `Souvenir Charm | Austin 2025 Highlight | ${highlight.name}`
+  );
+  expect(nameItemString(item, "craft-name")).toBe(
+    `Austin 2025 Highlight | ${highlight.name}`
+  );
+  expect(nameItemString(charm)).toBe("Charm | Austin 2025 Highlight");
+});
+
+test("an agent without a faction separator keeps its whole name", () => {
+  const agent = CS2Economy.getById(8639);
+  agent.name = "Agent | Ricksaw, NSWC SEAL";
+  expect(nameItem(agent)).toEqual(["Ricksaw, NSWC SEAL", ""]);
+  expect(nameItem(agent, "editor-name")).toEqual(["", "Ricksaw, NSWC SEAL"]);
+  expect(nameItemString(agent, "craft-name")).toBe("Ricksaw, NSWC SEAL");
 });

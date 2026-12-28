@@ -6,13 +6,12 @@
 import { redirect } from "react-router";
 import { Authenticator } from "remix-auth";
 import { getSession } from "~/session.server";
-import { ApiStrategy } from "./api-strategy.server";
 import { findUniqueUser } from "./models/user.server";
 import { SteamStrategy } from "./steam-strategy.server";
 
-export const authenticator = new Authenticator<string>();
-
-authenticator.use(new SteamStrategy(), "steam").use(new ApiStrategy(), "api");
+export const authenticator = new Authenticator({
+  strategies: { steam: new SteamStrategy() }
+});
 
 export async function getUserIdFromRequest(request: Request) {
   const session = await getSession(request.headers.get("cookie"));

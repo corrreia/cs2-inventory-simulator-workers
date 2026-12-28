@@ -3,12 +3,11 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { faLink } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faLink } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { CS2BaseInventoryItem, CS2EconomyItem } from "@ianlucas/cs2-lib";
-import clsx from "clsx";
-import lzstring from "lz-string";
 import { useState } from "react";
-import { data, useLoaderData, useNavigate } from "react-router";
+import { data, redirect, useLoaderData, useNavigate } from "react-router";
 import { z } from "zod";
 import {
   useInventory,
@@ -21,6 +20,11 @@ import { CraftImportInspectLink } from "~/components/craft-import-inspect-link";
 import { CraftNew } from "~/components/craft-new";
 import { CraftShareUser } from "~/components/craft-share-user";
 import { CraftView } from "~/components/craft-view";
+import {
+  CraftMorphLayers,
+  CraftMorphTitles,
+  useCraftMorph
+} from "~/components/craft-morph";
 import { useIsDesktop } from "~/components/hooks/use-is-desktop";
 import { useLockScroll } from "~/components/hooks/use-lock-scroll";
 import { useSync } from "~/components/hooks/use-sync";
@@ -29,17 +33,19 @@ import { ItemPicker } from "~/components/item-picker";
 import { Modal, ModalHeader } from "~/components/modal";
 import { SyncAction } from "~/data/sync";
 import { middleware } from "~/middleware.server";
+import { inventoryAllowProfile } from "~/models/rule.server";
 import { getUserBasicData } from "~/models/user.server";
 import { getMetaTitle } from "~/root-meta";
-import { isItemCountable } from "~/utils/economy";
+import { isItemCountable } from "~/shared/economy";
 import {
+  addInventoryItem,
   createFakeInventoryItemFromBase,
-  editInventoryItem
-} from "~/utils/inventory";
-import { tryOrDefault } from "~/utils/misc";
-import { range } from "~/utils/number";
-import { baseInventoryItemProps } from "~/utils/shapes";
-import { playSound } from "~/utils/sound";
+  editInventoryItem,
+  parseInventoryItemShare
+} from "~/shared/inventory";
+import { tryOrDefault } from "~/shared/misc";
+import { range } from "~/shared/number";
+import { playSound } from "~/sound.client";
 import type { Route } from "./+types/craft._index";
 
 export const meta = getMetaTitle("HeaderCraftLabel");
@@ -48,34 +54,22 @@ export async function loader({ request }: Route.LoaderArgs) {
   await middleware(request);
   const url = new URL(request.url);
   const share = url.searchParams.get("share");
-  const shared = z
-    .object({
-      i: z.object({
-        ...baseInventoryItemProps,
-        statTrak: z
-          .number()
-          .optional()
-          .transform((statTrak) =>
-            statTrak !== undefined ? (0 as const) : undefined
-          )
-      }),
-      u: z.string().optional()
-    })
-    .optional()
-    .parse(
-      share !== null
-        ? JSON.parse(lzstring.decompressFromEncodedURIComponent(share))
-        : undefined
-    );
+  const shared = share !== null ? parseInventoryItemShare(share) : undefined;
+  if (share !== null && shared === undefined) {
+    throw redirect("/craft?error=InvalidShareLink");
+  }
   return data({
     shared:
       shared !== undefined
         ? {
-            item: shared.i,
+            item: shared.item,
             user:
-              shared.u !== undefined
-                ? await getUserBasicData(shared.u)
-                : undefined
+              shared.userId !== undefined
+                ? await getUserBasicData(shared.userId)
+                : undefined,
+            userHasProfile:
+              shared.userId !== undefined &&
+              (await inventoryAllowProfile.for(shared.userId).get())
           }
         : undefined,
     uid: z
@@ -111,10 +105,16 @@ export default function Craft() {
         : undefined
   );
 
+  const morph = useCraftMorph({ onClosed: () => setItem(undefined) });
+
   useLockScroll();
 
   function handleSubmit({ quantity, ...attributes }: ItemEditorAttributes) {
-    if (isSubmitting || item === undefined) {
+    if (
+      isSubmitting ||
+      item === undefined ||
+      (!isEditing && inventory.isFull())
+    ) {
       return;
     }
 
@@ -128,30 +128,34 @@ export default function Craft() {
         uid,
         attributes
       });
-      return navigate("/", { preventScrollReset: true });
+      return navigate("/inventory", { preventScrollReset: true });
     }
 
     const inventoryItem = {
       ...attributes,
       id: item.id,
+      souvenir: attributes.souvenir ? (true as const) : undefined,
       statTrak: attributes.statTrak ? (0 as const) : undefined
     } satisfies CS2BaseInventoryItem;
 
     range(isItemCountable(item) ? quantity : 1).forEach(() => {
-      setInventory(inventory.add(inventoryItem));
+      setInventory(addInventoryItem(inventory, inventoryItem));
       sync({
         type: SyncAction.Add,
         item: inventoryItem
       });
     });
-    return navigate("/", { preventScrollReset: true });
+    return navigate("/inventory", { preventScrollReset: true });
   }
 
   function handleClose() {
-    if (isEditing || isSharing) {
-      return navigate("/", { preventScrollReset: true });
+    return navigate("/inventory", { preventScrollReset: true });
+  }
+
+  function pickItem(item: CS2EconomyItem, image?: HTMLElement | null) {
+    if (morph.open(image)) {
+      setItem(item);
     }
-    return setItem(undefined);
   }
 
   function handleImportFromInspectLinkOpen() {
@@ -164,7 +168,7 @@ export default function Craft() {
 
   function handleInspectLinkImport(item: CS2BaseInventoryItem) {
     setIsImportFromInspectLink(false);
-    setItem(createFakeInventoryItemFromBase(item));
+    pickItem(createFakeInventoryItemFromBase(item));
   }
 
   const editorProps =
@@ -177,32 +181,74 @@ export default function Craft() {
       : undefined;
   const hasItem = editorProps !== undefined;
 
-  const CraftComponent = isEditing
-    ? CraftEdit
-    : isSharing
-      ? CraftView
-      : CraftNew;
+  const CraftComponent = isEditing ? CraftEdit : CraftView;
 
   return (
     <>
       {isCrafting && (
-        <Modal className={clsx(isDesktop ? "max-w-180 min-w-160" : "w-135")}>
-          <ModalHeader title={translate("CraftSelectHeader")} closeTo="/" />
-          <ItemPicker
-            navItems={[
-              user !== undefined &&
-                craftAllowImportInspectLink && {
-                  icon: faLink,
-                  isActive: isImportFromInspectLink,
-                  label: translate("CraftImportNavLabel"),
-                  onClick: handleImportFromInspectLinkOpen
+        <Modal
+          className={
+            morph.isPicking
+              ? isDesktop
+                ? "max-w-180 min-w-160"
+                : "w-135"
+              : "w-fit"
+          }
+        >
+          <ModalHeader
+            closeTo="/inventory"
+            title={
+              <CraftMorphTitles
+                editor={
+                  <>
+                    <button
+                      aria-label={translate("CraftBack")}
+                      className="-ml-1 flex h-4 cursor-default items-center pr-2.5 pl-1 opacity-50 transition hover:opacity-100"
+                      onClick={morph.close}
+                      type="button"
+                    >
+                      <FontAwesomeIcon
+                        icon={faArrowLeft}
+                        className="size-3.5"
+                      />
+                    </button>
+                    {translate("CraftConfirmHeader")}
+                  </>
                 }
-            ]}
-            onPickItem={setItem}
+                morph={morph}
+                picker={translate("CraftSelectHeader")}
+              />
+            }
+          />
+          <CraftMorphLayers
+            editor={
+              item !== undefined ? (
+                <CraftNew
+                  item={item}
+                  onClose={morph.close}
+                  onSubmit={handleSubmit}
+                />
+              ) : undefined
+            }
+            morph={morph}
+            picker={
+              <ItemPicker
+                navItems={[
+                  user !== undefined &&
+                    craftAllowImportInspectLink && {
+                      icon: faLink,
+                      isActive: isImportFromInspectLink,
+                      label: translate("CraftImportNavLabel"),
+                      onClick: handleImportFromInspectLinkOpen
+                    }
+                ]}
+                onPickItem={pickItem}
+              />
+            }
           />
         </Modal>
       )}
-      {hasItem && (
+      {!isCrafting && hasItem && (
         <Modal className="w-fit">
           <ModalHeader
             title={translate(
@@ -210,7 +256,12 @@ export default function Craft() {
             )}
             onClose={handleClose}
           />
-          {shared?.user !== undefined && <CraftShareUser user={shared.user} />}
+          {shared?.user !== undefined && (
+            <CraftShareUser
+              user={shared.user}
+              hasProfile={shared.userHasProfile}
+            />
+          )}
           <CraftComponent {...editorProps} />
         </Modal>
       )}
