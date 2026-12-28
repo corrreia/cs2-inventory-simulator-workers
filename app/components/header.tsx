@@ -69,7 +69,7 @@ export function Header({
       )}
       ref={ref}
     >
-      <div className="m-auto p-4 text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)] lg:flex lg:w-5xl lg:items-center lg:gap-8 lg:px-0">
+      <div className="lg:w-page m-auto p-4 text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)] lg:flex lg:items-center lg:gap-8 lg:px-0">
         <div
           className={clsx(
             "flex items-center justify-between",

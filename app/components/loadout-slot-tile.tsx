@@ -127,7 +127,7 @@ export function LoadoutSlotTile({
         ) : (
           emptyIcon !== undefined && (
             <div className="absolute inset-0 flex items-center justify-center">
-              <LoadoutIcon className="size-6 text-white/80" src={emptyIcon} />
+              <LoadoutIcon className="size-3/5 text-white/80" src={emptyIcon} />
             </div>
           )
         )}

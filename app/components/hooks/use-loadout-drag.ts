@@ -41,7 +41,8 @@ function isSameTarget(a?: LoadoutDropTarget, b?: LoadoutDropTarget) {
 // Only the hovered target lives in state: the ghost follows the pointer
 // through its style so moving it doesn't re-render the page.
 export function useLoadoutDrag(
-  onDrop: (item: CS2InventoryItem, target?: LoadoutDropTarget) => void
+  onDrop: (item: CS2InventoryItem, target?: LoadoutDropTarget) => void,
+  onStart: () => void
 ) {
   const [drag, setDrag] = useState<{
     item: CS2InventoryItem;
@@ -58,6 +59,8 @@ export function useLoadoutDrag(
   const wasDraggedRef = useRef(false);
   const onDropRef = useRef(onDrop);
   onDropRef.current = onDrop;
+  const onStartRef = useRef(onStart);
+  onStartRef.current = onStart;
 
   function moveGhost() {
     const { x, y } = pointerRef.current;
@@ -80,6 +83,7 @@ export function useLoadoutDrag(
       if (!press.dragging) {
         press.dragging = true;
         playSound("inventory_item_pickup");
+        onStartRef.current();
       }
       pointerRef.current = { x, y };
       moveGhost();

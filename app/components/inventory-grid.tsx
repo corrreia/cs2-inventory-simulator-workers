@@ -79,7 +79,7 @@ export function InventoryPageGrid<T extends GridItem>({
 }: Pick<InventoryGridProps<T>, "children" | "items" | "layoutKey">) {
   return (
     <InventoryGrid
-      className="m-auto w-full px-2 select-none lg:my-8 lg:w-5xl lg:px-0"
+      className="lg:w-page m-auto w-full px-2 select-none lg:my-8 lg:px-0"
       items={items}
       layoutKey={layoutKey}
     >

@@ -10,7 +10,7 @@ import {
   ensure
 } from "@ianlucas/cs2-lib";
 import clsx from "clsx";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { SyncAction } from "~/data/sync";
 import { getLoadoutUrlTeam } from "~/loadout-url";
@@ -47,7 +47,6 @@ import { useInventory, useRules, useTranslate } from "./app-context";
 import { CraftEdit } from "./craft-edit";
 import { CraftNew } from "./craft-new";
 import { useInspectItem } from "./hooks/use-inspect-item";
-import { useScrollToTopOnChange } from "./hooks/use-inventory-filter-state";
 import { useEditItemFilter } from "./hooks/use-item-hide-filters";
 import { useKeyRelease } from "./hooks/use-key-release";
 import { LoadoutDropTarget, useLoadoutDrag } from "./hooks/use-loadout-drag";
@@ -108,7 +107,12 @@ export function LoadoutEditor() {
     slots: LoadoutSlot[];
     team: LoadoutTeam;
   }>();
-  const { drag, getDragSourceProps, setGhost } = useLoadoutDrag(handleDrop);
+  const { drag, getDragSourceProps, setGhost } = useLoadoutDrag(
+    handleDrop,
+    scrollToStage
+  );
+  const itemsRef = useRef<HTMLDivElement>(null);
+  const [itemsScroll, setItemsScroll] = useState(0);
   const { closeInspectItem, handleInspectItem, inspectItem } = useInspectItem();
   const activeItem = drag?.item ?? selected;
   const selectedLoadout = findLoadout();
@@ -116,6 +120,8 @@ export function LoadoutEditor() {
   // Without any loadout yet, the first item placed creates one.
   const canCreate = userLoadouts?.loadouts.length === 0;
   const isReadOnly = selectedLoadout === undefined && !canCreate;
+  // Guests can look around, but without an account nothing is placed.
+  const isDimmed = isReadOnly && userLoadouts !== undefined;
 
   useKeyRelease("Escape", () => {
     // Escape closes the inspect modal instead, keeping the selection.
@@ -124,7 +130,6 @@ export function LoadoutEditor() {
       setTarget(undefined);
     }
   });
-  useScrollToTopOnChange(filter);
 
   useEffect(() => {
     lastViewed =
@@ -132,6 +137,28 @@ export function LoadoutEditor() {
         ? { id: selectedLoadout.id, team }
         : undefined;
   }, [selectedLoadout, team]);
+
+  // The loadout takes the whole screen and the items are below it, so picking
+  // a slot goes down to them and placing one comes back up.
+  function scrollToItems() {
+    setItemsScroll((count) => count + 1);
+  }
+
+  function scrollToStage() {
+    window.scrollTo({ behavior: "smooth", top: 0 });
+  }
+
+  // The grids set their own scroll when they mount, which would stop this one
+  // if it started before them.
+  useEffect(() => {
+    if (itemsScroll === 0) {
+      return;
+    }
+    const frame = requestAnimationFrame(() =>
+      itemsRef.current?.scrollIntoView({ behavior: "smooth" })
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [itemsScroll]);
 
   function getFallback() {
     const remembered =
@@ -177,6 +204,7 @@ export function LoadoutEditor() {
 
   function placeItem(item: CS2InventoryItem, slot?: LoadoutSlot) {
     playSound("inventory_item_putdown");
+    scrollToStage();
     if (isReadOnly || slot === undefined || !canPlace(team, slot, item)) {
       return;
     }
@@ -237,6 +265,7 @@ export function LoadoutEditor() {
       // Its weapon isn't in the loadout, so it takes a click to say which one
       // it replaces.
       setSelected(added);
+      scrollToStage();
     }
   }
 
@@ -260,6 +289,7 @@ export function LoadoutEditor() {
       placeItem(item, target);
     } else {
       setSelected(selected?.uid === item.uid ? undefined : item);
+      scrollToStage();
     }
   }
 
@@ -299,6 +329,7 @@ export function LoadoutEditor() {
   function handleClickTitle(group: LoadoutGroup) {
     if (filter.group !== group) {
       changeFilter({ group, modelKey: "all" });
+      scrollToItems();
     } else {
       changeFilter(
         filter.modelKey !== "all" ? { group, modelKey: "all" } : ALL_ITEMS
@@ -320,6 +351,7 @@ export function LoadoutEditor() {
     } else {
       changeFilter({ group: getSlotGroup(slot), modelKey: "all" });
       setTarget(slot);
+      scrollToItems();
     }
   }
 
@@ -339,6 +371,7 @@ export function LoadoutEditor() {
         : { group, modelKey }
     );
     setTarget(slot);
+    scrollToItems();
   }
 
   function getSlotMenu(slot: LoadoutSlot): LoadoutSlotMenuEntry[] {
@@ -389,35 +422,57 @@ export function LoadoutEditor() {
   return (
     <div className="select-none">
       <LoadoutToolbar onSelect={selectLoadout} selected={selectedLoadout} />
-      <div className="sticky top-(--header-height) z-10 border-b border-white/10 backdrop-blur-md">
-        <div className="border-b border-white/10 bg-linear-to-b from-transparent to-black/25">
-          <div
+      <div className="flex gap-2 p-2 lg:hidden">
+        {[CS2Team.CT, CS2Team.T].map((value) => (
+          <button
             className={clsx(
-              "relative m-auto h-107 w-5xl transition-opacity",
-              isReadOnly && "pointer-events-none opacity-50"
+              "font-display flex-1 rounded-sm py-1.5 font-bold italic transition-colors",
+              value !== team
+                ? "bg-black/40 text-white/60"
+                : value === CS2Team.CT
+                  ? "bg-ct text-black"
+                  : "bg-t text-black"
             )}
+            key={value}
+            onClick={() => changeTeam(value)}
           >
-            {[CS2Team.CT, CS2Team.T].map((value) => (
-              <LoadoutTeamPanel
-                activeItem={activeItem}
-                dragTarget={drag?.target}
-                dropped={dropped}
-                filter={filter}
-                getSlotMenu={getSlotMenu}
-                isDragging={drag !== undefined}
-                isSelected={value === team}
-                key={value}
-                loadout={loadout}
-                onClickArea={() => handleClickArea(value)}
-                onClickSideSlot={(slot) => handleClickSideSlot(value, slot)}
-                onClickSlot={handleClickSlot}
-                onClickTitle={handleClickTitle}
-                team={value}
-              />
-            ))}
-          </div>
+            {translate(
+              value === CS2Team.CT ? "LoadoutEquipCT" : "LoadoutEquipT"
+            )}
+          </button>
+        ))}
+      </div>
+      {/* Fills what the header, the toolbar and the filter leave. */}
+      <div className="border-b border-white/10 bg-linear-to-b from-transparent to-black/25 lg:h-[calc(100dvh-var(--header-height,4rem)-6rem)] lg:min-h-130">
+        <div
+          className={clsx(
+            "relative m-auto h-full max-w-[160rem] transition-opacity",
+            isDimmed && "pointer-events-none opacity-50"
+          )}
+        >
+          {[CS2Team.CT, CS2Team.T].map((value) => (
+            <LoadoutTeamPanel
+              activeItem={activeItem}
+              dragTarget={drag?.target}
+              dropped={dropped}
+              filter={filter}
+              getSlotMenu={getSlotMenu}
+              isDragging={drag !== undefined}
+              isSelected={value === team}
+              key={value}
+              loadout={loadout}
+              onClickArea={() => handleClickArea(value)}
+              onClickSideSlot={(slot) => handleClickSideSlot(value, slot)}
+              onClickSlot={handleClickSlot}
+              onClickTitle={handleClickTitle}
+              team={value}
+            />
+          ))}
         </div>
-        <div className="m-auto w-5xl">
+      </div>
+      <div className="scroll-mt-(--header-height)" ref={itemsRef} />
+      <div className="sticky top-(--header-height) z-10 border-b border-white/10 bg-black/25 backdrop-blur-md">
+        <div className="w-page m-auto">
           <LoadoutItemsFilter
             filter={filter}
             onChangeFilter={changeFilter}
@@ -429,7 +484,7 @@ export function LoadoutEditor() {
           />
         </div>
       </div>
-      <div className="m-auto w-5xl">
+      <div className="w-page m-auto min-h-[calc(100dvh-var(--header-height,4rem)-4rem)]">
         <LoadoutItems
           filter={filter}
           getDragSourceProps={getDragSourceProps}

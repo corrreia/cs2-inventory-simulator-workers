@@ -22,7 +22,7 @@ export function InventoryLoadoutNotice() {
   const [before, after] = translate("InventoryUsingLoadout", "\0").split("\0");
 
   return (
-    <div className="m-auto flex justify-center px-2 pb-4 select-none lg:w-5xl lg:px-0 lg:pb-0">
+    <div className="lg:w-page m-auto flex justify-center px-2 pb-4 select-none lg:px-0 lg:pb-0">
       <Link
         className="flex w-full items-center justify-center gap-2 bg-linear-to-r from-transparent via-black/30 to-transparent py-1 text-sm hover:underline"
         to={getLoadoutUrl(activeLoadout.id)}

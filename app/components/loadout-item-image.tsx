@@ -23,12 +23,15 @@ export function LoadoutItemImage({
       {url !== undefined ? (
         <img
           alt={inventoryItem.name}
-          className="aspect-256/192 h-full"
+          className="aspect-256/192 h-full max-w-full object-contain"
           draggable={false}
           src={url}
         />
       ) : (
-        <ItemImage className="h-full" item={inventoryItem} />
+        <ItemImage
+          className="h-full max-w-full object-contain"
+          item={inventoryItem}
+        />
       )}
     </div>
   );

@@ -21,7 +21,12 @@ interface LoadoutAgentProps {
 }
 
 function LoadoutAgent2d({ item }: LoadoutAgentProps) {
-  return <ItemImage className="w-full" item={toInventoryItem(item)} />;
+  return (
+    <ItemImage
+      className="max-h-full w-full object-contain"
+      item={toInventoryItem(item)}
+    />
+  );
 }
 
 function LoadoutAgent3d({ item }: LoadoutAgentProps) {
