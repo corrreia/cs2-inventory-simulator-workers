@@ -20,15 +20,14 @@ import { ClientOnly } from "remix-utils/client-only";
 import { useInspectFloating } from "~/components/hooks/use-inspect-floating";
 import { useInventoryItem } from "~/components/hooks/use-inventory-item";
 import { useNameItemString } from "~/components/hooks/use-name-item";
-import { VIEWER_INSPECT_KINDS } from "~/viewer";
 import { clientGlobals } from "~/globals";
 import { getInventoryItemShareUrl } from "~/inventory.client";
 import { wearToString } from "~/shared/economy";
 import { usePreferences, useTranslate, useUser } from "./app-context";
+import { useItemViewer } from "./hooks/use-item-viewer";
 import { useKeyRelease } from "./hooks/use-key-release";
 import { useTimedState } from "./hooks/use-timed-state";
 import { useViewer } from "./hooks/use-viewer";
-import { useViewerAvailability } from "./hooks/use-viewer-availability";
 import { useViewerStatus } from "./hooks/use-viewer-status";
 import { HighlightReelPopup } from "./highlight-reel-popup";
 import { InGameOverlay } from "./in-game-overlay";
@@ -36,11 +35,15 @@ import { InfoIcon } from "./info-icon";
 import { ItemDescription } from "./item-description";
 import { ItemImage } from "./item-image";
 import { ModalButton } from "./modal-button";
+import { ModelViewer } from "./model-viewer";
 import { Presence } from "./presence";
 import { TooltipBubble, useTooltip } from "./tooltip";
 import { UseItemFooter } from "./use-item-footer";
 import { VideoClipIcon } from "./video-clip-icon";
 import { ViewerOverlay } from "./viewer-overlay";
+
+// Room for the name above and the buttons below.
+const INSPECT_MODEL = { margin: 1.25, tallMargin: 1.75 };
 
 interface InspectItemProps {
   item: CS2InventoryItem;
@@ -245,21 +248,12 @@ function InspectItemDescription({ item }: { item: CS2InventoryItem }) {
   );
 }
 
-function InspectItem3d({ item, onClose, ownerId }: InspectItemProps) {
+/** What goes over either 3D viewer. */
+function InspectItemControls({ item, onClose, ownerId }: InspectItemProps) {
   const translate = useTranslate();
-  const { api, viewerProps } = useViewer({ item });
-  const viewerStatus = useViewerStatus(api);
   const { infoButton, infoTooltip } = useInspectInfo(item);
-
-  if (viewerStatus.isUnavailable) {
-    return <InspectItem2d item={item} onClose={onClose} ownerId={ownerId} />;
-  }
-
   return (
-    <ViewerOverlay
-      header={<InspectItemHeader item={item} />}
-      viewerProps={viewerProps}
-    >
+    <>
       <div className="pointer-events-none absolute bottom-8 left-0 w-full">
         <InspectItemDescription item={item} />
         <UseItemFooter
@@ -282,6 +276,44 @@ function InspectItem3d({ item, onClose, ownerId }: InspectItemProps) {
         />
       </div>
       {infoTooltip}
+    </>
+  );
+}
+
+function InspectItemModel(props: InspectItemProps) {
+  const { item } = props;
+  return (
+    <ViewerOverlay
+      header={<InspectItemHeader item={item} />}
+      viewer={
+        <ModelViewer
+          className="size-full cursor-grab touch-none active:cursor-grabbing"
+          item={item}
+          label={item.name}
+          options={INSPECT_MODEL}
+        />
+      }
+    >
+      <InspectItemControls {...props} />
+    </ViewerOverlay>
+  );
+}
+
+function InspectItem3d(props: InspectItemProps) {
+  const { item } = props;
+  const { api, viewerProps } = useViewer({ item });
+  const viewerStatus = useViewerStatus(api);
+
+  if (viewerStatus.isUnavailable) {
+    return <InspectItem2d {...props} />;
+  }
+
+  return (
+    <ViewerOverlay
+      header={<InspectItemHeader item={item} />}
+      viewerProps={viewerProps}
+    >
+      <InspectItemControls {...props} />
     </ViewerOverlay>
   );
 }
@@ -373,9 +405,7 @@ export function InspectInventoryItem({
 }
 
 export function InspectItem({ item, onClose, ownerId }: InspectItemProps) {
-  const { canUse3d } = useViewerAvailability(item, {
-    kinds: VIEWER_INSPECT_KINDS
-  });
+  const viewer = useItemViewer(item);
 
   useKeyRelease("Escape", onClose);
 
@@ -386,7 +416,9 @@ export function InspectItem({ item, onClose, ownerId }: InspectItemProps) {
     };
   }, []);
 
-  return canUse3d ? (
+  return viewer === "model" ? (
+    <InspectItemModel item={item} onClose={onClose} ownerId={ownerId} />
+  ) : viewer === "embed" ? (
     <InspectItem3d item={item} onClose={onClose} ownerId={ownerId} />
   ) : (
     <InspectItem2d item={item} onClose={onClose} ownerId={ownerId} />

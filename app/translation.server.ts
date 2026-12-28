@@ -13,5 +13,11 @@ export type SystemTranslationByLanguage = Record<
 export type SystemTranslationTokens = keyof (typeof languages)["english"];
 
 export function setupTranslation() {
-  serverGlobals.systemTranslationByLanguage = languages;
+  // As in the files the browser loads, English fills what a language lacks.
+  serverGlobals.systemTranslationByLanguage = Object.fromEntries(
+    Object.entries(languages).map(([language, map]) => [
+      language,
+      { ...languages.english, ...map }
+    ])
+  );
 }

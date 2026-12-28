@@ -51,9 +51,11 @@ async function buildTranslations() {
     );
     await writeFile(
       resolve(directory, getTranslationFileName("ui", language, hashes.ui)),
-      JSON.stringify(
-        await importMap(`app/translations/${language}.ts`, language)
-      )
+      // What a language doesn't have yet is shown in English.
+      JSON.stringify({
+        ...(await importMap("app/translations/english.ts", "english")),
+        ...(await importMap(`app/translations/${language}.ts`, language))
+      })
     );
   }
 }

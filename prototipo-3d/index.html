@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Todas as skins em 3D</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <aside id="browser">
+      <nav id="tabs" aria-label="Categorias"></nav>
+      <div class="filters">
+        <label
+          ><span>Procurar</span
+          ><input
+            id="search"
+            type="search"
+            placeholder="Redline, Doppler…"
+            autocomplete="off"
+        /></label>
+        <label
+          ><span>Tipo</span
+          ><select id="group"></select
+        ></label>
+      </div>
+      <p id="count" aria-live="polite"></p>
+      <div id="list"></div>
+    </aside>
+    <main id="stage"></main>
+    <aside id="panel">
+      <h1 id="title"></h1>
+      <div id="variations" hidden></div>
+      <div id="environments"></div>
+      <div class="checks">
+        <label><input id="shadows" type="checkbox" checked /> Sombras</label>
+        <label
+          ><input id="mirror" type="checkbox" checked /> Chão espelhado</label
+        >
+        <label><input id="small" type="checkbox" /> Texturas leves</label>
+      </div>
+      <p id="status" role="status">A carregar…</p>
+      <p id="fps"></p>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

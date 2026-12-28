@@ -4,12 +4,13 @@ A site where players choose the skins they use on a [csrs](https://github.com/co
 
 ## Based on CS2 Inventory Simulator
 
-This project is based on [**CS2 Inventory Simulator**](https://github.com/ianlucas/cs2-inventory-simulator) by [Ian Lucas](https://github.com/ianlucas), under the [MIT License](License.txt). The interface, the item catalog ([cs2-lib](https://github.com/ianlucas/cs2-lib)) and most of the code come from it, and the item images and 3D viewer are still served by the original project. If you want the complete simulator, with case opening and everything else, use [inventory.cstrike.app](https://inventory.cstrike.app/).
+This project is based on [**CS2 Inventory Simulator**](https://github.com/ianlucas/cs2-inventory-simulator) by [Ian Lucas](https://github.com/ianlucas), under the [MIT License](License.txt). The interface, the item catalog ([cs2-lib](https://github.com/ianlucas/cs2-lib)) and most of the code come from it, and the item images are still served by the original project. If you want the complete simulator, with case opening and everything else, use [inventory.cstrike.app](https://inventory.cstrike.app/).
 
 What is different here:
 
 - The loadout is the home page, and a skin can be picked straight into a slot.
 - Chickens have their own slot in the loadout.
+- Agents, chickens and skins are shown by our own 3D viewer, with a page to browse every skin in the game.
 - Cases, keys, tools, storage units, rankings and everything else about unboxing are gone.
 - It runs on Cloudflare Workers and D1 instead of Node.js and PostgreSQL.
 
@@ -18,9 +19,17 @@ What is different here:
 - **Loadout:** weapons, knives, gloves, agents, chickens, music kits, graffiti and medals for each team, with as many saved loadouts as you want.
 - **Inventory:** keep skins and crafts for later.
 - **Craft and edit:** wear, pattern, StatTrak, name tag, stickers, charms and patches.
+- **Skins 3D:** every weapon, knife, glove, agent and chicken, with each one's wear, pattern, phase, StatTrak and colors.
 - **API:** the game server reads what each player has equipped.
 
 Signing in with Steam is what lets the server know your loadout.
+
+## The 3D viewer
+
+- **Models and textures** belong to Valve. They were extracted from Counter-Strike 2 and are kept in a private bucket that the site reads from; none are in this repository.
+- **Painting formulas** follow the game's own shaders, with the help of [ChainSkins/cs2-3d-viewer](https://github.com/ChainSkins/cs2-3d-viewer) ([MIT](app/model-viewer/engine/LICENSE-cs2-3d-viewer.txt)). [What came from where](app/model-viewer/engine/ORIGEM-DAS-FORMULAS.md) (in Portuguese).
+- **Still in the original project's viewer:** items with stickers, charms, patches or a name tag, a chicken's pattern and growth stages, and the editor's previews. It also takes over when one of our models can't be loaded.
+- **Approximations:** the lighting is ours and not a map's, and agents stand still.
 
 ## Running it
 
@@ -32,6 +41,8 @@ npm run db:migrate:local
 npm run db:seed:local
 npm run dev
 ```
+
+The local bucket starts empty, so the original project's viewer is used until you [add the models](docs/self-hosting.md#3d-models).
 
 ## Documentation
 

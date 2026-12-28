@@ -14,6 +14,7 @@ export function EditorRange({
   valueStyles,
   ...props
 }: {
+  "aria-label"?: string;
   format?: (value: number) => string;
   max: number;
   min: number;

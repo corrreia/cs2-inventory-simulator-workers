@@ -1,0 +1,385 @@
+{
+  "materials": {
+    "/models/tm_leet_varianti_81c69ead.glb": {
+      "thirdperson_body": [
+        "tm_leet_v2_head_varianti",
+        "tm_leet_v2_lower_body_varianti",
+        "bare_arm_133",
+        "tm_leet_v2_body_varianti"
+      ],
+      "thirdperson_default_gloves": ["glove_fingerless", "bare_arm_133"]
+    },
+    "/models/tm_phoenix_varianth_cd45261d.glb": {
+      "thirdperson_body": [
+        "bare_arm_103",
+        "tm_phoenix_v2_balaclava_varianth",
+        "tm_phoenix_v2_legs_varianth",
+        "tm_phoenix_v2_body_varianth"
+      ],
+      "thirdperson_default_gloves": ["glove_fullfinger"]
+    },
+    "/models/tm_phoenix_variantg_1bd92527.glb": {
+      "thirdperson_body": [
+        "bare_arm_103",
+        "tm_phoenix_v2_balaclava_variantg",
+        "tm_phoenix_v2_legs_variantg",
+        "tm_phoenix_v2_body_variantg"
+      ],
+      "thirdperson_default_gloves": ["glove_fullfinger"]
+    },
+    "/models/tm_phoenix_varianti_2d47adf5.glb": {
+      "thirdperson_body": [
+        "bare_arm_103",
+        "tm_phoenix_v2_balaclava_varianti",
+        "tm_phoenix_v2_legs_varianti",
+        "tm_phoenix_v2_body_varianti"
+      ],
+      "thirdperson_default_gloves": ["glove_fullfinger"]
+    },
+    "/models/ctm_fbi_variantf_bbcf92b9.glb": {
+      "thirdperson_body": [
+        "ctm_fbi_v2_head_variantf",
+        "ctm_fbi_v2_hat_glasses_radio_variantf",
+        "ctm_fbi_v2_lower_body_variantf",
+        "ctm_fbi_v2_body_variantf"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/ctm_fbi_variantg_aee60817.glb": {
+      "thirdperson_body": [
+        "ctm_fbi_v2_hat_glasses_radio_variantg",
+        "ctm_fbi_v2_lower_body_variantg",
+        "ctm_fbi_v2_head_variantc",
+        "ctm_fbi_v2_body_variantg"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/ctm_st6_variantj_8d6addea.glb": {
+      "thirdperson_body": [
+        "ctm_st6_gen_pant_variantj",
+        "ctm_st6_breecher_upperbody_variantj",
+        "ctm_st6_night_vision_helmet_shemagh_variantj",
+        "ctm_st6_breecher_head"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/ctm_st6_variantk_19817b59.glb": {
+      "thirdperson_body": [
+        "ctm_st6_gen_pant_variantk",
+        "ctm_st6_night_vision_helmet_variantk",
+        "ctm_st6_fragger_upperbody_variantk"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/ctm_st6_variante_e9650dc7.glb": {
+      "thirdperson_body": [
+        "ctm_st6_generalist_upperbody",
+        "ctm_st6_gen_pant_variante",
+        "ctm_st6_night_vision_helmet"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/ctm_st6_variantg_dcd4b5eb.glb": {
+      "thirdperson_body": [
+        "ctm_st6_gen_pant",
+        "ctm_st6_breecher_upperbody",
+        "ctm_st6_night_vision_helmet_shemagh",
+        "ctm_st6_breecher_head"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/ctm_st6_variantn_67e2cb0e.glb": {
+      "thirdperson_body": [
+        "ctm_st6_fragger_upperbody_variantn",
+        "ctm_st6_gen_pant",
+        "ctm_st6_head_ski_mask",
+        "ctm_st6_boonie_hat"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/tm_balkan_variantf_a9d06f68.glb": {
+      "thirdperson_body": [
+        "tm_balkan_v2_body_variantd",
+        "tm_balkan_v2_head_varianta",
+        "tm_balkan_v2_lower_body_variantd"
+      ],
+      "thirdperson_default_gloves": ["glove_fullfinger"]
+    },
+    "/models/tm_balkan_varianti_ad4e5754.glb": {
+      "thirdperson_body": [
+        "tm_balkan_v2_body_variantd",
+        "tm_balkan_v2_head_variantd",
+        "tm_balkan_v2_lower_body_variantd"
+      ],
+      "thirdperson_default_gloves": ["glove_fullfinger"]
+    },
+    "/models/tm_balkan_variantj_b98b3972.glb": {
+      "thirdperson_body": [
+        "tm_balkan_v2_body_variante",
+        "tm_balkan_v2_lower_body_variantc",
+        "tm_balkan_v2_head_variante"
+      ],
+      "thirdperson_default_gloves": ["glove_fullfinger"]
+    },
+    "/models/tm_balkan_variantl_f5dde271.glb": {
+      "thirdperson_body": [
+        "tm_balkan_v2_body_variantl",
+        "tm_balkan_v2_head_variantl",
+        "tm_balkan_v2_lower_body_variantl"
+      ],
+      "thirdperson_default_gloves": ["glove_fullfinger"]
+    },
+    "/models/ctm_sas_variantf_fa248b8f.glb": {
+      "thirdperson_body": [
+        "ctm_sas_lenses_variantf",
+        "ctm_sas_head_gasmask_variantf",
+        "ctm_sas_bodylegs_variantf",
+        "ctm_sas_body_variantf"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/ctm_sas_variantg_94c841ec.glb": {
+      "thirdperson_body": [
+        "ctm_sas_lenses_variantg",
+        "ctm_sas_head_gasmask_variantg",
+        "ctm_sas_bodylegs_variantg",
+        "ctm_sas_body_variantg"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/ctm_swat_variantf_7a2658a7.glb": {
+      "thirdperson_body": [
+        "ctm_swat_breecher_head",
+        "ctm_swat_breacher_upperbody",
+        "ctm_swat_breacher_headgear",
+        "ctm_swat_breacher_pant"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/ctm_swat_variantg_97dff0a9.glb": {
+      "thirdperson_body": [
+        "ctm_swat_medic_pant",
+        "ctm_swat_medic_upperbody",
+        "ctm_swat_medic_head",
+        "ctm_swat_medic_headgear"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/ctm_swat_varianth_865aa84b.glb": {
+      "thirdperson_body": [
+        "ctm_swat_gasmask_helmet",
+        "ctm_swat_gasmask_upperbody",
+        "ctm_swat_gasmask_helmet_visor",
+        "ctm_swat_gasmask_pant"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/tm_professional_varf5_23578827.glb": {
+      "thirdperson_body": [
+        "tm_professional_body_varf5",
+        "tm_professional_mask_varf5",
+        "tm_professional_lowerbody_varf5",
+        "tm_professional_head_varf"
+      ],
+      "thirdperson_default_gloves": ["glove_fullfinger"]
+    },
+    "/models/tm_professional_varg_d884a16e.glb": {
+      "thirdperson_body": [
+        "tm_professional_body_varg",
+        "tm_professional_lowerbody_varg",
+        "bare_arm_113",
+        "tm_professional_head_varg"
+      ],
+      "thirdperson_default_gloves": ["glove_fullfinger"]
+    },
+    "/models/tm_professional_vari_77ddaf3b.glb": {
+      "thirdperson_body": [
+        "tm_professional_body_vari",
+        "tm_professional_lowerbody_vari",
+        "tm_professional_head_vari"
+      ],
+      "thirdperson_default_gloves": ["glove_fullfinger"]
+    },
+    "/models/ctm_gendarmerie_varianta_957a0321.glb": {
+      "thirdperson_body": [
+        "ctm_gendarmerie_medic_upperbody",
+        "ctm_gendarmerie_medic_pant",
+        "ctm_gendarmerie_medic_head",
+        "ctm_gendarmerie_visor_yellow"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/ctm_gendarmerie_variantb_7c28cca0.glb": {
+      "thirdperson_body": [
+        "ctm_gendarmerie_basic_upperbody",
+        "ctm_gendarmerie_medic_pant",
+        "ctm_gendarmerie_gasmask",
+        "ctm_gendarmerie_visor_yellow"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/ctm_diver_variantc_88fe1df2.glb": {
+      "thirdperson_body": [
+        "ctm_diver_front_breather",
+        "ctm_diver_uniformed_head",
+        "ctm_diver_wetsuit",
+        "ctm_diver_gen_pant",
+        "ctm_diver_controller_upperbody",
+        "bare_arm_113"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    },
+    "/models/tm_jungle_raider_varianta_f98535d5.glb": {
+      "thirdperson_body": [
+        "tm_jungle_raider_pant_varianta",
+        "tm_jungle_raider_body_varianta",
+        "tm_jungle_raider_head_varianta",
+        "bare_arm_44"
+      ],
+      "thirdperson_default_gloves": ["glove_fingerless", "bare_arm_44"]
+    },
+    "/models/tm_jungle_raider_variantb_a5db022b.glb": {
+      "thirdperson_body": [
+        "tm_jungle_raider_variantb_legs",
+        "tm_jungle_raider_variantb_accessories",
+        "tm_jungle_raider_variantb_chest",
+        "tm_jungle_raider_variantb_head"
+      ],
+      "thirdperson_default_gloves": ["glove_fingerless", "bare_arm_107"]
+    },
+    "/models/tm_jungle_raider_variantc_aac86e24.glb": {
+      "thirdperson_body": [
+        "tm_jungle_raider_variantc_lower",
+        "tm_jungle_raider_variantc_head",
+        "tm_jungle_raider_variantc_upper"
+      ],
+      "thirdperson_default_gloves": ["glove_fingerless", "bare_arm_125"]
+    },
+    "/models/tm_jungle_raider_variantd_7897f56c.glb": {
+      "thirdperson_body": [
+        "tm_jungle_raider_variantb_head",
+        "tm_jungle_raider_variantd_head",
+        "tm_jungle_raider_variantd_lower",
+        "tm_jungle_raider_variantd_upper"
+      ],
+      "thirdperson_default_gloves": ["glove_fingerless", "bare_arm_55"]
+    },
+    "/models/tm_jungle_raider_variante_8a953d15.glb": {
+      "thirdperson_body": [
+        "tm_jungle_raider_variante_lower",
+        "tm_jungle_raider_variante_upper",
+        "tm_jungle_raider_variante_head"
+      ],
+      "thirdperson_default_gloves": ["glove_fingerless", "bare_arm_jngl_vare"]
+    },
+    "/models/tm_jungle_raider_variantf_6879b9c9.glb": {
+      "thirdperson_body": [
+        "tm_jungle_raider_variantf_upper",
+        "tm_jungle_raider_variantf_lower",
+        "tm_jungle_raider_variantf_head"
+      ],
+      "thirdperson_default_gloves": ["glove_fingerless", "bare_arm_107"]
+    },
+    "/models/tm_jungle_raider_variantb2_a0ff6c17.glb": {
+      "thirdperson_body": [
+        "tm_jungle_raider_variantb_accessories",
+        "tm_jungle_raider_variantb2_lower",
+        "tm_jungle_raider_variantb2_upper",
+        "tm_jungle_raider_variantb2_head"
+      ],
+      "thirdperson_default_gloves": ["glove_fingerless", "bare_arm_107"]
+    },
+    "/models/tm_jungle_raider_variantf2_c1c3f17e.glb": {
+      "thirdperson_body": [
+        "tm_jungle_raider_variantf2_upper",
+        "tm_jungle_raider_variantf2_lower",
+        "tm_jungle_raider_variantf2_head"
+      ],
+      "thirdperson_default_gloves": ["glove_fingerless", "bare_arm_107"]
+    },
+    "/models/chicken_42e541c5.glb": {
+      "chicken": ["chicken_catalan_tan_9afa2464"]
+    },
+    "/models/chicken_silkie_45b1760e.glb": {
+      "chicken": ["chicken_silkie_white_a038422e"]
+    },
+    "/models/chicken_polish_ffed7d31.glb": {
+      "chicken": ["chicken_polish_brown_b21552d2"]
+    },
+    "/models/tm_phoenix_77e48648.glb": {
+      "thirdperson_body": [
+        "bare_arm_133",
+        "tm_phoenix_v2_balaclava_varianta",
+        "tm_phoenix_v2_legs_variantb",
+        "tm_phoenix_v2_body_variante"
+      ],
+      "thirdperson_default_gloves": ["glove_fullfinger"]
+    },
+    "/models/ctm_sas_ed7db077.glb": {
+      "thirdperson_body": [
+        "ctm_sas_lenses",
+        "ctm_sas_head_gasmask",
+        "ctm_sas_bodylegs",
+        "ctm_sas_body"
+      ],
+      "thirdperson_default_gloves": ["glove_hardknuckle_black"],
+      "defusekit": ["w_eq_defuser"]
+    }
+  },
+  "paths": {
+    "/models/tm_leet_varianti_8589559e.glb": "/models/tm_leet_varianti_81c69ead.glb",
+    "/models/tm_phoenix_varianth_e87f4fe6.glb": "/models/tm_phoenix_varianth_cd45261d.glb",
+    "/models/tm_phoenix_variantg_feee5cc3.glb": "/models/tm_phoenix_variantg_1bd92527.glb",
+    "/models/tm_phoenix_varianti_6c4ea183.glb": "/models/tm_phoenix_varianti_2d47adf5.glb",
+    "/models/ctm_fbi_variantf_a6448f2b.glb": "/models/ctm_fbi_variantf_bbcf92b9.glb",
+    "/models/ctm_fbi_variantg_cc8920c3.glb": "/models/ctm_fbi_variantg_aee60817.glb",
+    "/models/ctm_st6_variantj_f2c6f422.glb": "/models/ctm_st6_variantj_8d6addea.glb",
+    "/models/ctm_st6_variantk_5d5d4c38.glb": "/models/ctm_st6_variantk_19817b59.glb",
+    "/models/ctm_st6_variante_b582819a.glb": "/models/ctm_st6_variante_e9650dc7.glb",
+    "/models/ctm_st6_variantg_dd1b641b.glb": "/models/ctm_st6_variantg_dcd4b5eb.glb",
+    "/models/ctm_st6_variantn_0adf7c18.glb": "/models/ctm_st6_variantn_67e2cb0e.glb",
+    "/models/tm_balkan_variantf_a50636e3.glb": "/models/tm_balkan_variantf_a9d06f68.glb",
+    "/models/tm_balkan_varianti_195b69dc.glb": "/models/tm_balkan_varianti_ad4e5754.glb",
+    "/models/tm_balkan_variantj_d86de5fd.glb": "/models/tm_balkan_variantj_b98b3972.glb",
+    "/models/tm_balkan_variantl_b8551741.glb": "/models/tm_balkan_variantl_f5dde271.glb",
+    "/models/ctm_sas_variantf_897d24e7.glb": "/models/ctm_sas_variantf_fa248b8f.glb",
+    "/models/ctm_sas_variantg_ef495463.glb": "/models/ctm_sas_variantg_94c841ec.glb",
+    "/models/ctm_swat_variantf_a324358c.glb": "/models/ctm_swat_variantf_7a2658a7.glb",
+    "/models/ctm_swat_variantg_d012fa7b.glb": "/models/ctm_swat_variantg_97dff0a9.glb",
+    "/models/ctm_swat_varianth_90e20683.glb": "/models/ctm_swat_varianth_865aa84b.glb",
+    "/models/tm_professional_varf5_d4d19900.glb": "/models/tm_professional_varf5_23578827.glb",
+    "/models/tm_professional_varg_ef43f5c6.glb": "/models/tm_professional_varg_d884a16e.glb",
+    "/models/tm_professional_vari_941c0908.glb": "/models/tm_professional_vari_77ddaf3b.glb",
+    "/models/ctm_gendarmerie_varianta_d99eef68.glb": "/models/ctm_gendarmerie_varianta_957a0321.glb",
+    "/models/ctm_gendarmerie_variantb_79ae7b0e.glb": "/models/ctm_gendarmerie_variantb_7c28cca0.glb",
+    "/models/ctm_diver_variantc_d8e894dd.glb": "/models/ctm_diver_variantc_88fe1df2.glb",
+    "/models/tm_jungle_raider_varianta_153d58de.glb": "/models/tm_jungle_raider_varianta_f98535d5.glb",
+    "/models/tm_jungle_raider_variantb_b5589a0c.glb": "/models/tm_jungle_raider_variantb_a5db022b.glb",
+    "/models/tm_jungle_raider_variantc_e860340a.glb": "/models/tm_jungle_raider_variantc_aac86e24.glb",
+    "/models/tm_jungle_raider_variantd_83fcc976.glb": "/models/tm_jungle_raider_variantd_7897f56c.glb",
+    "/models/tm_jungle_raider_variante_3899c6ba.glb": "/models/tm_jungle_raider_variante_8a953d15.glb",
+    "/models/tm_jungle_raider_variantf_d93f7d6a.glb": "/models/tm_jungle_raider_variantf_6879b9c9.glb",
+    "/models/tm_jungle_raider_variantb2_ff57ac78.glb": "/models/tm_jungle_raider_variantb2_a0ff6c17.glb",
+    "/models/tm_jungle_raider_variantf2_2f4668e3.glb": "/models/tm_jungle_raider_variantf2_c1c3f17e.glb",
+    "/models/chicken_3eb9cceb.glb": "/models/chicken_42e541c5.glb",
+    "/models/chicken_silkie_674107e4.glb": "/models/chicken_silkie_45b1760e.glb",
+    "/models/chicken_polish_a554d1c9.glb": "/models/chicken_polish_ffed7d31.glb",
+    "/models/tm_phoenix_19dceecd.glb": "/models/tm_phoenix_77e48648.glb",
+    "/models/ctm_sas_3cf7c140.glb": "/models/ctm_sas_ed7db077.glb"
+  }
+}

@@ -1,0 +1,4 @@
+# O código dos shaders gerado a partir do CS2 é da Valve: não entra no git.
+/gerado/
+bin/
+obj/
