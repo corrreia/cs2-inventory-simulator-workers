@@ -18,7 +18,8 @@ Os shaders de pintura do jogo não estão no repositório. São extraídos da in
 
 ```bash
 dotnet build -c Release prototipo-3d/extrair-shaders
-npx tsx prototipo-3d/cobertura.ts --variantes | prototipo-3d/extrair-shaders/bin/Release/net10.0/extrair-shaders "<CS2>/game/csgo/shaders_vulkan_dir.vpk" prototipo-3d/gerado
+npx tsx prototipo-3d/cobertura.ts --variantes > /tmp/variantes.txt &&
+  prototipo-3d/extrair-shaders/bin/Release/net10.0/extrair-shaders "<CS2>/game/csgo/shaders_vulkan_dir.vpk" prototipo-3d/gerado < /tmp/variantes.txt
 ```
 
 O contador StatTrak também vem da instalação:

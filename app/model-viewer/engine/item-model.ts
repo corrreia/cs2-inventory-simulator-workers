@@ -206,7 +206,11 @@ export class ItemModel {
         item.modelPath,
         item.type === "melee",
         this.bodyGroup === "body_legacy"
-      );
+      ).catch((error) => {
+        // The next one tries again.
+        this.counter = undefined;
+        throw error;
+      });
     }
     const counter = await this.counter;
     if (counter) {

@@ -260,7 +260,10 @@ void main() {
     this.scene.environmentIntensity = environment.intensity;
     this.key.color.set(environment.key.color);
     this.key.intensity = environment.key.intensity;
-    this.key.position.set(...environment.key.position).normalize();
+    this.key.position
+      .set(...environment.key.position)
+      .normalize()
+      .add(this.key.target.position);
     this.contact.opacity = environment.shadow;
     if (this.options.background) {
       const [top, bottom] = environment.background;

@@ -43,7 +43,7 @@ export async function paint(
   reuse?: PaintResult
 ): Promise<PaintResult> {
   const shader = "csgo_customweapon";
-  const [color, surface] = await Promise.all([
+  const passes = await Promise.allSettled([
     composite(
       renderer,
       textures,
@@ -74,6 +74,17 @@ export async function paint(
       reuse?.targets[1]
     )
   ]);
+  const [color, surface] = passes.map((pass) => {
+    if (pass.status === "fulfilled") {
+      return pass.value;
+    }
+    if (reuse === undefined) {
+      passes.forEach(
+        (other) => other.status === "fulfilled" && other.value.dispose()
+      );
+    }
+    throw pass.reason;
+  });
   return {
     color: color.texture,
     dispose() {

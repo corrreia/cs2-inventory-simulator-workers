@@ -131,6 +131,10 @@ for (const item of items) {
   }
 }
 if (listing) {
+  if (failed.length > 0) {
+    console.error(`${failed.length} falhas:\n${failed.join("\n")}`);
+    process.exitCode = 1;
+  }
   console.log([...lines.keys()].sort().join("\n"));
 } else {
   console.log(

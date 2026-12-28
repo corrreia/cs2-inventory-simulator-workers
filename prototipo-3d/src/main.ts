@@ -150,7 +150,7 @@ function drawVariations() {
         "Fase",
         phases.map(({ id, phase }): [number, string] => [id, phase ?? ""]),
         item.id,
-        (id) => open(id, true)
+        (id) => choose(id, true)
       )
     );
   }
@@ -162,7 +162,7 @@ function drawVariations() {
           .filter(({ category }) => category === "pet")
           .map(({ id, finish }): [number, string] => [id, finish]),
         item.id,
-        (id) => open(id)
+        (id) => choose(id)
       )
     );
   }
@@ -342,15 +342,29 @@ async function open(id: number, keepLook = false) {
   }
   document.body.dataset.state = "loading";
   status.textContent = "A carregar…";
+  // They would change the item on its way out.
+  variations.inert = true;
   performance.clearResourceTimings();
-  const response = await fetch(`/data/item?id=${id}`);
-  const data: Item = await response.json();
-  const loaded = await ItemModel.load(
-    data,
-    stage,
-    { ...look, attributes: { ...look.attributes } },
-    small.checked
-  );
+  const load = async () => {
+    const response = await fetch(`/data/item?id=${id}`);
+    const data: Item = await response.json();
+    return ItemModel.load(
+      data,
+      stage,
+      { ...look, attributes: { ...look.attributes } },
+      small.checked
+    );
+  };
+  const loaded = await load().catch((error) => {
+    // A newer choice has its own state to show.
+    if (mine === generation) {
+      variations.inert = false;
+      throw error;
+    }
+  });
+  if (loaded === undefined) {
+    return;
+  }
   if (mine !== generation) {
     loaded.dispose();
     return;
@@ -365,6 +379,7 @@ async function open(id: number, keepLook = false) {
   });
   stage.animated = loaded.mixer !== undefined && !query.has("t");
   drawVariations();
+  variations.inert = false;
   report();
   document.body.dataset.state = "ready";
 }

@@ -66,6 +66,8 @@ const AppContext = createContext<
       setInventory: (value: CS2Inventory) => void;
       setLoadouts: Dispatch<SetStateAction<UserLoadouts | undefined>>;
       translation: ReturnType<typeof useTranslation>;
+      /** The item names the economy holds: it changes after `translation`. */
+      economyTranslation: ReturnType<typeof useTranslation>["items"];
     } & SerializeFrom<typeof loader>)
   | null
 >(null);
@@ -123,6 +125,7 @@ export function AppProvider({
 }: Omit<
   NonNullable<ContextType<typeof AppContext>>,
   | "activeLoadout"
+  | "economyTranslation"
   | "equipped"
   | "inventory"
   | "inventoryFilter"
@@ -156,6 +159,9 @@ export function AppProvider({
     itemLanguage: preferences.itemLanguage ?? preferences.language,
     language: preferences.language
   });
+  const [economyTranslation, setEconomyTranslation] = useState(
+    translation.items
+  );
 
   // Inventory changes mutate the instance in place, so the item ids from the
   // previous change are what tells removed items apart.
@@ -205,6 +211,7 @@ export function AppProvider({
 
   useEffect(() => {
     updateEconomyLanguage(translation.items);
+    setEconomyTranslation(translation.items);
     reactSetInventory((inventory) =>
       createInventory({
         ...inventorySpec,
@@ -261,6 +268,7 @@ export function AppProvider({
         items,
         loadouts,
         translation: translation,
+        economyTranslation,
         preferences,
         rules,
         setInventory,

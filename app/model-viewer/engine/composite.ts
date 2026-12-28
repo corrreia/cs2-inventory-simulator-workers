@@ -328,7 +328,7 @@ ${used.map(([input, [, glsl]]) => `  ${input} = ${glsl};`).join("\n")}
   gameMain();
   result = output_0;
   // The game writes to 8 bits; half floats would keep a NaN and spread it.
-  result = clamp(mix(result, vec4(0.0), vec4(greaterThan(floatBitsToUint(result) & uvec4(0x7fffffffu), uvec4(0x7f800000u)))), 0.0, 1.0);
+  result = clamp(mix(result, vec4(0.0), greaterThan(floatBitsToUint(result) & uvec4(0x7fffffffu), uvec4(0x7f800000u))), 0.0, 1.0);
 ${finish}
 }`;
   const values: Record<string, THREE.IUniform> = Object.fromEntries(
@@ -370,9 +370,30 @@ ${finish}
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   quad.frustumCulled = false;
   const previous = renderer.getRenderTarget();
-  renderer.setRenderTarget(target);
-  renderer.render(quad, new THREE.Camera());
-  renderer.setRenderTarget(previous);
-  quad.geometry.dispose();
+  // three.js only logs a shader that doesn't compile, and only the first time.
+  const { onShaderError } = renderer.debug;
+  let failure: string | undefined;
+  renderer.debug.onShaderError = (gl, program, _, compiled) => {
+    failure =
+      gl.getShaderInfoLog(compiled) ||
+      gl.getProgramInfoLog(program) ||
+      "unknown error";
+  };
+  try {
+    renderer.setRenderTarget(target);
+    renderer.render(quad, new THREE.Camera());
+  } finally {
+    renderer.debug.onShaderError = onShaderError;
+    renderer.setRenderTarget(previous);
+    quad.geometry.dispose();
+  }
+  if (failure !== undefined) {
+    materials.delete(fragmentShader);
+    material.dispose();
+    if (reuse === undefined) {
+      target.dispose();
+    }
+    throw new Error(`${name}: ${failure}`);
+  }
   return target;
 }

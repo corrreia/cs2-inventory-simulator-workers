@@ -41,9 +41,8 @@ function getItemFromUrl(): number {
 
 export function SkinsBrowser() {
   const translate = useTranslate();
-  const { items: language } = useAppContext().translation;
-  // The names follow the language the economy was last loaded in.
-  const skins = useMemo(() => getSkins(), [language]);
+  const { economyTranslation } = useAppContext();
+  const skins = useMemo(() => getSkins(), [economyTranslation]);
   const [selectedId, setSelectedId] = useState(getItemFromUrl);
   const selected =
     skins.find(

@@ -71,16 +71,23 @@ export async function paintGlove(
     input_6: ["vec4", "vec4(1.0, 0.0, 0.0, 1.0)"]
   };
   const targets: Record<string, THREE.WebGLRenderTarget> = {};
-  for (const [name, finish] of Object.entries(FINISH)) {
-    targets[name] = await composite(
-      renderer,
-      textures,
-      "csgo_customglove",
-      inputs,
-      { arrays: ARRAYS, finish, params: recipe.textures[name] as Params },
-      size,
-      reuse?.targets[name]
-    );
+  try {
+    for (const [name, finish] of Object.entries(FINISH)) {
+      targets[name] = await composite(
+        renderer,
+        textures,
+        "csgo_customglove",
+        inputs,
+        { arrays: ARRAYS, finish, params: recipe.textures[name] as Params },
+        size,
+        reuse?.targets[name]
+      );
+    }
+  } catch (error) {
+    if (reuse === undefined) {
+      Object.values(targets).forEach((target) => target.dispose());
+    }
+    throw error;
   }
   if (reuse) {
     return reuse;
