@@ -34,11 +34,6 @@
       "simple": { "limit": 17, "period": 60 }
     },
     {
-      "name": "SPRAY_RATE_LIMITER",
-      "namespace_id": "21002",
-      "simple": { "limit": 2, "period": 60 }
-    },
-    {
       "name": "IMPORT_RATE_LIMITER",
       "namespace_id": "21003",
       "simple": { "limit": 10, "period": 10 }

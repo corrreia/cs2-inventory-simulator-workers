@@ -5,18 +5,16 @@
 
 import { assert } from "@ianlucas/cs2-lib";
 import { z } from "zod";
-import { api } from "~/api.server";
+import { api, parseJsonBody } from "~/api.server";
 import { middleware } from "~/middleware.server";
 import {
   API_SCOPE,
   STATTRAK_INCREMENT_SCOPE,
   isApiKeyValid
 } from "~/models/api-credential.server";
-import {
-  STATTRAK_INCREMENT_RATE_LIMIT,
-  consumeRateLimitToken
-} from "~/models/rate-limit.server";
+import { consumeStatTrakRateLimit } from "~/models/rate-limit.server";
 import { apiPublicStatTrakIncrement } from "~/models/rule.server";
+import { getActiveUserLoadout } from "~/models/user-loadout.server";
 import { existsUser, manipulateUserInventory } from "~/models/user.server";
 import {
   badRequest,
@@ -25,7 +23,11 @@ import {
   tooManyRequests,
   unauthorized
 } from "~/responses.server";
-import { nonNegativeInt } from "~/utils/shapes";
+import {
+  getEquippedFlags,
+  isEquippedForAny
+} from "~/shared/inventory-equipped";
+import { nonNegativeInt } from "~/shared/shapes";
 import type { Route } from "./+types/api.increment-item-stattrak._index";
 
 export const action = api(async ({ request }: Route.ActionArgs) => {
@@ -39,7 +41,7 @@ export const action = api(async ({ request }: Route.ActionArgs) => {
       userId: z.string(),
       targetUid: nonNegativeInt
     })
-    .parse(await request.json());
+    .parse(await parseJsonBody(request));
 
   if (apiKey !== undefined) {
     if (!(await isApiKeyValid(apiKey, [API_SCOPE, STATTRAK_INCREMENT_SCOPE]))) {
@@ -49,12 +51,7 @@ export const action = api(async ({ request }: Route.ActionArgs) => {
     if (!(await apiPublicStatTrakIncrement.for(userId).get())) {
       throw unauthorized;
     }
-    if (
-      !(await consumeRateLimitToken(
-        `stattrak:${userId}:${targetUid}`,
-        STATTRAK_INCREMENT_RATE_LIMIT
-      ))
-    ) {
+    if (!(await consumeStatTrakRateLimit(`stattrak:${userId}:${targetUid}`))) {
       throw tooManyRequests;
     }
   }
@@ -66,13 +63,12 @@ export const action = api(async ({ request }: Route.ActionArgs) => {
   try {
     await manipulateUserInventory({
       userId,
-      manipulate(inventory) {
-        const item = inventory.get(targetUid);
-        assert(
-          item.equipped === true ||
-            item.equippedCT === true ||
-            item.equippedT === true
+      async manipulate(inventory) {
+        const equipped = getEquippedFlags(
+          inventory,
+          await getActiveUserLoadout(userId, inventory)
         );
+        assert(isEquippedForAny(equipped.get(targetUid) ?? {}));
         inventory.incrementItemStatTrak(targetUid);
       }
     });

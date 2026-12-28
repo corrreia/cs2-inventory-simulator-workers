@@ -5,9 +5,10 @@
 
 import { type CS2ItemTranslationByLanguage } from "@ianlucas/cs2-lib";
 import { type SystemTranslationByLanguage } from "~/translation.server";
+import { type ViewerStatusReport } from "~/viewer-client-availability";
+import { type ViewerIconStatus } from "~/viewer-icon.client";
 
 interface ServerGlobals {
-  itemTranslationByLanguage: CS2ItemTranslationByLanguage;
   systemTranslationByLanguage: SystemTranslationByLanguage;
 }
 
@@ -23,6 +24,9 @@ interface ClientGlobals {
   systemTranslationMap: SystemTranslationByLanguage[string];
 
   inspectedItem?: unknown;
+
+  getViewerStatus?: () => ViewerStatusReport;
+  getViewerIconStatus?: () => ViewerIconStatus;
 }
 
 type Globals = ServerGlobals & ClientGlobals;
@@ -36,7 +40,7 @@ declare global {
 
 export const isServerContext = typeof window === "undefined";
 
-const context = isServerContext ? globalThis : window;
+const context = isServerContext ? global : window;
 if (context.InventorySimulator === undefined) {
   context.InventorySimulator = {} as Globals;
 }

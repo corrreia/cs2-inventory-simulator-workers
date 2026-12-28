@@ -7,18 +7,12 @@ import {
   INVENTORY_PRIMARY_FILTERS,
   INVENTORY_SECONDARY_FILTERS,
   INVENTORY_SORTERS
-} from "~/utils/inventory-filters";
+} from "~/shared/inventory-filters";
 import {
   TransformedInventoryItem,
   TransformedInventoryItems,
-  sortByCollection,
-  sortByEquipped,
-  sortByName,
-  sortByNewest,
-  sortByQuality,
-  sortByType,
-  sortItemsByEquipped
-} from "~/utils/inventory-transform";
+  sortItems as sortInventoryItems
+} from "~/shared/inventory-transform";
 import { useStorageInput } from "./use-storage-input";
 import { useStorageState } from "./use-storage-state";
 import { useWatch } from "./use-watch";
@@ -38,11 +32,11 @@ export function useInventoryFilterState() {
     INVENTORY_SORTERS[0].value
   );
   const [primaryIndex, setPrimaryIndex] = useStorageState(
-    "inventoryFilterPrimary",
+    "inventoryPrimaryFilter",
     0
   );
   const [secondaryIndexes, setSecondaryIndexes] = useStorageState(
-    "inventoryFilterSecondaries",
+    "inventorySecondaryFilters",
     INVENTORY_PRIMARY_FILTERS.map(() => 0)
   );
 
@@ -93,7 +87,7 @@ export function useInventoryFilterState() {
       case "Equipment":
         switch (secondaryFilter) {
           case "AllEquipment":
-            return item.isInEquipments();
+            return item.isInEquipments() || item.isGraffiti();
           case "Melee":
             return item.isMelee();
           case "Pistols":
@@ -110,36 +104,10 @@ export function useInventoryFilterState() {
             return item.isGloves();
           case "MusicKits":
             return item.isMusicKit();
-        }
-        break;
-      case "GraphicArt":
-        switch (secondaryFilter) {
-          case "AllGraphicArt":
-            return item.isInGraphicArts();
-          case "Patches":
-            return item.isPatch();
-          case "Stickers":
-            return item.isSticker();
           case "Graffiti":
             return item.isGraffiti();
-          case "Charms":
-            return item.isKeychain();
-        }
-        break;
-      case "Containers":
-        switch (secondaryFilter) {
-          case "All":
-            return item.isInContainers();
-          case "WeaponCases":
-            return item.isWeaponCase();
-          case "StickerCapsules":
-            return item.isStickerCapsule();
-          case "GraffitiBoxes":
-            return item.isGraffitiBox();
-          case "SouvenirCases":
-            return item.isSouvenirCase();
-          case "Tools":
-            return item.isTool();
+          case "Pets":
+            return item.isPet();
         }
         break;
       case "Display":
@@ -160,27 +128,7 @@ export function useInventoryFilterState() {
     inventory: TransformedInventoryItems,
     free: TransformedInventoryItems
   ) {
-    switch (sorter) {
-      case "equipped":
-        return sortItemsByEquipped(inventory, free);
-      case "newest":
-        return [
-          ...inventory.sort(sortByNewest),
-          ...free.sort(sortByName).sort(sortByType).sort(sortByEquipped)
-        ];
-      case "quality":
-        return [...inventory, ...free]
-          .sort(sortByName)
-          .sort(sortByType)
-          .sort(sortByQuality);
-      case "alphabetical":
-        return [...inventory, ...free].sort(sortByName);
-      case "type":
-        return [...inventory, ...free].sort(sortByType);
-      case "collection":
-        return [...inventory.sort(sortByType).sort(sortByCollection), ...free];
-    }
-    return [];
+    return sortInventoryItems(sorter, inventory, free);
   }
 
   return {

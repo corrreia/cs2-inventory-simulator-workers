@@ -14,34 +14,39 @@ import {
 } from "@ianlucas/cs2-lib";
 import { useCopyToClipboard } from "@uidotdev/usehooks";
 import clsx from "clsx";
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ClientOnly } from "remix-utils/client-only";
 import { useInspectFloating } from "~/components/hooks/use-inspect-floating";
 import { useInventoryItem } from "~/components/hooks/use-inventory-item";
 import { useNameItemString } from "~/components/hooks/use-name-item";
+import { VIEWER_INSPECT_KINDS } from "~/viewer";
 import { clientGlobals } from "~/globals";
-import { wearToString } from "~/utils/economy";
-import { getInventoryItemShareUrl } from "~/utils/inventory";
+import { getInventoryItemShareUrl } from "~/inventory.client";
+import { wearToString } from "~/shared/economy";
 import { usePreferences, useTranslate, useUser } from "./app-context";
 import { useKeyRelease } from "./hooks/use-key-release";
 import { useTimedState } from "./hooks/use-timed-state";
 import { useViewer } from "./hooks/use-viewer";
 import { useViewerAvailability } from "./hooks/use-viewer-availability";
 import { useViewerStatus } from "./hooks/use-viewer-status";
+import { HighlightReelPopup } from "./highlight-reel-popup";
 import { InGameOverlay } from "./in-game-overlay";
 import { InfoIcon } from "./info-icon";
-import { InspectCharmDetachments } from "./inspect-charm-detachments";
 import { ItemDescription } from "./item-description";
 import { ItemImage } from "./item-image";
 import { ModalButton } from "./modal-button";
+import { Presence } from "./presence";
+import { TooltipBubble, useTooltip } from "./tooltip";
 import { UseItemFooter } from "./use-item-footer";
+import { VideoClipIcon } from "./video-clip-icon";
 import { ViewerOverlay } from "./viewer-overlay";
 
 interface InspectItemProps {
+  item: CS2InventoryItem;
   onClose: () => void;
-  onUnsealGraffiti?: (uid: number) => void;
-  uid: number;
+  /** Credited in the share URL instead of the signed-in user. */
+  ownerId?: string;
 }
 
 export function InspectItemHeader({
@@ -148,7 +153,13 @@ function useInspectInfo(item: CS2InventoryItem): {
   };
 }
 
-function InspectItemShareButton({ item }: { item: CS2InventoryItem }) {
+function InspectItemShareButton({
+  item,
+  ownerId
+}: {
+  item: CS2InventoryItem;
+  ownerId?: string;
+}) {
   const [, copyToClipboard] = useCopyToClipboard();
   const user = useUser();
   const [clickedShare, triggerClickedShare] = useTimedState();
@@ -157,7 +168,7 @@ function InspectItemShareButton({ item }: { item: CS2InventoryItem }) {
   }
   function handleClickShare() {
     triggerClickedShare();
-    copyToClipboard(getInventoryItemShareUrl(item, user?.id));
+    copyToClipboard(getInventoryItemShareUrl(item, ownerId ?? user?.id));
   }
   return (
     <ModalButton variant="secondary" onClick={handleClickShare}>
@@ -166,6 +177,36 @@ function InspectItemShareButton({ item }: { item: CS2InventoryItem }) {
         className="h-6"
       />
     </ModalButton>
+  );
+}
+
+function InspectItemHighlightButton({ item }: { item: CS2InventoryItem }) {
+  const translate = useTranslate();
+  const [isWatching, setIsWatching] = useState(false);
+  const { getReferenceProps, setReference, tooltip } = useTooltip();
+  const highlightId = item.highlight ?? item.keychains?.get(0)?.highlight;
+  if (highlightId === undefined) {
+    return null;
+  }
+  return (
+    <>
+      <ModalButton
+        variant="secondary"
+        forwardRef={setReference}
+        {...getReferenceProps({ onClick: () => setIsWatching(true) })}
+      >
+        <VideoClipIcon className="h-5" />
+      </ModalButton>
+      <TooltipBubble {...tooltip}>
+        {translate("InspectViewHighlight")}
+      </TooltipBubble>
+      <Presence present={isWatching}>
+        <HighlightReelPopup
+          highlight={CS2Economy.getById(highlightId)}
+          onClose={() => setIsWatching(false)}
+        />
+      </Presence>
+    </>
   );
 }
 
@@ -204,32 +245,15 @@ function InspectItemDescription({ item }: { item: CS2InventoryItem }) {
   );
 }
 
-function InspectItemUnsealButton({
-  item,
-  onClick
-}: {
-  item: CS2InventoryItem;
-  onClick?: () => void;
-}) {
+function InspectItem3d({ item, onClose, ownerId }: InspectItemProps) {
   const translate = useTranslate();
-  if (!item.isGraffiti() || !item.isSealed() || onClick === undefined) {
-    return null;
-  }
-  return (
-    <ModalButton
-      variant="secondary"
-      onClick={onClick}
-      children={translate("InventoryItemUnsealGraffiti")}
-    />
-  );
-}
-
-function InspectItem3d({ onClose, onUnsealGraffiti, uid }: InspectItemProps) {
-  const translate = useTranslate();
-  const item = useInventoryItem(uid);
   const { api, viewerProps } = useViewer({ item });
-  useViewerStatus(api);
+  const viewerStatus = useViewerStatus(api);
   const { infoButton, infoTooltip } = useInspectInfo(item);
+
+  if (viewerStatus.isUnavailable) {
+    return <InspectItem2d item={item} onClose={onClose} ownerId={ownerId} />;
+  }
 
   return (
     <ViewerOverlay
@@ -242,22 +266,12 @@ function InspectItem3d({ onClose, onUnsealGraffiti, uid }: InspectItemProps) {
           left={
             <>
               {infoButton}
-              <InspectItemShareButton item={item} />
+              <InspectItemShareButton item={item} ownerId={ownerId} />
+              <InspectItemHighlightButton item={item} />
             </>
           }
           right={
             <>
-              <InspectItemUnsealButton
-                item={item}
-                onClick={
-                  onUnsealGraffiti !== undefined
-                    ? () => {
-                        onClose();
-                        onUnsealGraffiti(uid);
-                      }
-                    : undefined
-                }
-              />
               <ModalButton
                 variant="secondary"
                 onClick={onClose}
@@ -272,9 +286,8 @@ function InspectItem3d({ onClose, onUnsealGraffiti, uid }: InspectItemProps) {
   );
 }
 
-function InspectItem2d({ onClose, onUnsealGraffiti, uid }: InspectItemProps) {
+function InspectItem2d({ item, onClose, ownerId }: InspectItemProps) {
   const translate = useTranslate();
-  const item = useInventoryItem(uid);
   const { statsForNerds } = usePreferences();
   const { infoButton, infoTooltip } = useInspectInfo(item);
 
@@ -307,6 +320,17 @@ function InspectItem2d({ onClose, onUnsealGraffiti, uid }: InspectItemProps) {
                     ))}
                   </div>
                 )}
+                {item.patches !== undefined && (
+                  <div className="absolute bottom-0 left-0 flex items-center justify-center">
+                    {item.somePatches().map(([slot, id]) => (
+                      <ItemImage
+                        className="w-32"
+                        item={CS2Economy.getById(id)}
+                        key={slot}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
             <div className="absolute bottom-8 left-0 w-full">
@@ -316,22 +340,12 @@ function InspectItem2d({ onClose, onUnsealGraffiti, uid }: InspectItemProps) {
                 left={
                   <>
                     {infoButton}
-                    <InspectItemShareButton item={item} />
+                    <InspectItemShareButton item={item} ownerId={ownerId} />
+                    <InspectItemHighlightButton item={item} />
                   </>
                 }
                 right={
                   <>
-                    <InspectItemUnsealButton
-                      item={item}
-                      onClick={
-                        onUnsealGraffiti !== undefined
-                          ? () => {
-                              onClose();
-                              onUnsealGraffiti(uid);
-                            }
-                          : undefined
-                      }
-                    />
                     <ModalButton
                       variant="secondary"
                       onClick={onClose}
@@ -350,13 +364,18 @@ function InspectItem2d({ onClose, onUnsealGraffiti, uid }: InspectItemProps) {
   );
 }
 
-export function InspectItem({
-  onClose,
-  onUnsealGraffiti,
-  uid
-}: InspectItemProps) {
+export function InspectInventoryItem({
+  uid,
+  ...props
+}: Omit<InspectItemProps, "item"> & { uid: number }) {
   const item = useInventoryItem(uid);
-  const { canUse3d } = useViewerAvailability(item);
+  return <InspectItem {...props} item={item} />;
+}
+
+export function InspectItem({ item, onClose, ownerId }: InspectItemProps) {
+  const { canUse3d } = useViewerAvailability(item, {
+    kinds: VIEWER_INSPECT_KINDS
+  });
 
   useKeyRelease("Escape", onClose);
 
@@ -367,20 +386,9 @@ export function InspectItem({
     };
   }, []);
 
-  if (item.isCharmDetachment()) {
-    return <InspectCharmDetachments onClose={onClose} uid={uid} />;
-  }
   return canUse3d ? (
-    <InspectItem3d
-      onClose={onClose}
-      onUnsealGraffiti={onUnsealGraffiti}
-      uid={uid}
-    />
+    <InspectItem3d item={item} onClose={onClose} ownerId={ownerId} />
   ) : (
-    <InspectItem2d
-      onClose={onClose}
-      onUnsealGraffiti={onUnsealGraffiti}
-      uid={uid}
-    />
+    <InspectItem2d item={item} onClose={onClose} ownerId={ownerId} />
   );
 }

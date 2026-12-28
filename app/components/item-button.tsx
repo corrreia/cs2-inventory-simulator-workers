@@ -5,11 +5,18 @@
 
 import { CS2EconomyItem } from "@ianlucas/cs2-lib";
 import clsx from "clsx";
+import { useRef } from "react";
 import { useNameItem } from "~/components/hooks/use-name-item";
-import { isNewItem } from "~/utils/economy";
+import { getSoundProps } from "~/interface-sounds";
+import { isNewItem } from "~/shared/economy";
 import { usePreferences, useTranslate } from "./app-context";
 import { ItemImage } from "./item-image";
-import { TextSlider } from "./text-slider";
+import { Marquee } from "./marquee";
+
+export type ItemClickHandler = (
+  item: CS2EconomyItem,
+  image: HTMLElement | null
+) => void;
 
 export function ItemButton({
   bigger,
@@ -22,12 +29,13 @@ export function ItemButton({
   ignoreRarityColor?: boolean;
   index?: number;
   item: CS2EconomyItem;
-  onClick?: (item: CS2EconomyItem) => void;
+  onClick?: ItemClickHandler;
 }) {
   const translate = useTranslate();
   const { hideNewItemLabel } = usePreferences();
   const nameItem = useNameItem();
   const [model, name] = nameItem(item, "editor-name");
+  const imageRef = useRef<HTMLImageElement>(null);
   const clickable = onClick !== undefined;
   const showAltname =
     item.alternateName !== undefined &&
@@ -37,7 +45,7 @@ export function ItemButton({
 
   function handleClick() {
     if (onClick) {
-      onClick(item);
+      onClick(item, imageRef.current);
     }
   }
 
@@ -51,6 +59,11 @@ export function ItemButton({
           "relative cursor-default overflow-hidden hover:bg-black/25 active:bg-black/30",
         !bigger && "block h-16 w-full pr-4 pl-0.5",
         bigger && "flex size-full items-center justify-center"
+      )}
+      {...getSoundProps(
+        clickable
+          ? { hover: "inventory_item_rollover", press: "inventory_item_select" }
+          : { hover: "none", press: "none" }
       )}
     >
       <div
@@ -68,6 +81,7 @@ export function ItemButton({
           item={item}
           lazy
           key={item.imagePath}
+          ref={imageRef}
         />
         <div
           className={clsx(
@@ -77,19 +91,18 @@ export function ItemButton({
         >
           {model !== "" && (
             <div className="text-xs/3 text-neutral-400">
-              <TextSlider text={model} />
+              <Marquee>{model}</Marquee>
             </div>
           )}
           <div
             style={{ color: ignoreRarityColor ? undefined : item.rarityColor }}
           >
-            <TextSlider text={name} />
+            <Marquee>{name}</Marquee>
           </div>
           {showAltname && item.alternateName !== undefined && (
-            <TextSlider
-              className="text-sm/3 text-neutral-200"
-              text={item.alternateName}
-            />
+            <Marquee className="text-sm/3 text-neutral-200">
+              {item.alternateName}
+            </Marquee>
           )}
         </div>
         {!hideNewItemLabel && isNewItem(item) && (

@@ -5,9 +5,10 @@
 
 import { CS2EconomyItem, CS2ItemType } from "@ianlucas/cs2-lib";
 import { useState } from "react";
-import { toArrayIf } from "~/utils/misc";
+import { toArrayIf } from "~/shared/misc";
 import { useInventory, useRules, useTranslate } from "./app-context";
 import { useCraftItemFilter } from "./hooks/use-item-hide-filters";
+import { EditorActions } from "./editor-actions";
 import { ItemEditor, ItemEditorAttributes } from "./item-editor";
 import { ModalButton } from "./modal-button";
 
@@ -30,6 +31,7 @@ export function CraftNew({
     craftAllowNametag,
     craftAllowPatches,
     craftAllowSeed,
+    craftAllowSouvenir,
     craftAllowStatTrak,
     craftAllowStickerRotation,
     craftAllowStickerSchema,
@@ -37,6 +39,8 @@ export function CraftNew({
     craftAllowStickerWear,
     craftAllowStickerX,
     craftAllowStickerY,
+    craftAllowStyle,
+    craftAllowUpgradeLevel,
     craftAllowWear,
     craftHideType,
     craftMaxQuantity,
@@ -47,7 +51,8 @@ export function CraftNew({
 
   const [inventory] = useInventory();
   const [attributes, setAttributes] = useState<ItemEditorAttributes>();
-  const filterStickerOrPatch = useCraftItemFilter();
+  const filterStickerOrPatch = useCraftItemFilter({ attachment: true });
+  const isItemCraftable = useCraftItemFilter();
 
   const inventoryMaxQuantity = inventoryMaxItems - inventory.size();
   const maxQuantity = Math.min(
@@ -58,7 +63,10 @@ export function CraftNew({
   const isHideNameTag = !craftAllowNametag;
   const isHideSeed = !craftAllowSeed;
   const isHideStatTrak = !craftAllowStatTrak;
+  const isHideSouvenir = !craftAllowSouvenir;
   const isHideWear = !craftAllowWear;
+  const isHideStyle = !craftAllowStyle;
+  const isHideUpgradeLevel = !craftAllowUpgradeLevel;
   const isHideStickerRotation = !craftAllowStickerRotation;
   const isHideStickerSchema = !craftAllowStickerSchema;
   const isHideStickerWear = !craftAllowStickerWear;
@@ -100,6 +108,7 @@ export function CraftNew({
         isHideNameTag={isHideNameTag}
         isHidePatches={isHidePatches}
         isHideSeed={isHideSeed}
+        isHideSouvenir={isHideSouvenir}
         isHideStatTrak={isHideStatTrak}
         isHideStickerRotation={isHideStickerRotation}
         isHideStickerSchema={isHideStickerSchema}
@@ -107,6 +116,8 @@ export function CraftNew({
         isHideStickerWear={isHideStickerWear}
         isHideStickerX={isHideStickerX}
         isHideStickerY={isHideStickerY}
+        isHideStyle={isHideStyle}
+        isHideUpgradeLevel={isHideUpgradeLevel}
         isHideWear={isHideWear}
         item={item}
         keychainFilter={filterStickerOrPatch}
@@ -115,7 +126,7 @@ export function CraftNew({
         patchFilter={filterStickerOrPatch}
         stickerFilter={filterStickerOrPatch}
       />
-      <div className="my-6 flex justify-center gap-2">
+      <EditorActions>
         <ModalButton
           children={translate("EditorCancel")}
           onClick={onClose}
@@ -123,10 +134,15 @@ export function CraftNew({
         />
         <ModalButton
           children={translate("EditorCraft")}
+          disabled={
+            attributes === undefined ||
+            !isItemCraftable(item) ||
+            inventory.isFull()
+          }
           onClick={handleSubmit}
           variant="primary"
         />
-      </div>
+      </EditorActions>
     </>
   );
 }

@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { useEffect } from "react";
 import type {
   LinksFunction,
   LoaderFunctionArgs,
@@ -15,9 +16,10 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
-  useLoaderData
+  useLoaderData,
+  useMatches
 } from "react-router";
-
+import { ClientOnly } from "remix-utils/client-only";
 import { findRequestUser } from "./auth.server";
 import { AppProvider } from "./components/app-context";
 import { Background } from "./components/background";
@@ -28,14 +30,13 @@ import { Footer } from "./components/footer";
 import { Header } from "./components/header";
 import { useRootLayout } from "./components/hooks/use-root-layout";
 import { Inventory } from "./components/inventory";
-import { ItemSelectorProvider } from "./components/item-selector-context";
+import { LoadoutEditor } from "./components/loadout-editor";
 import { Splash } from "./components/splash";
 import { SyncIndicator } from "./components/sync-indicator";
 import { SyncWarn } from "./components/sync-warn";
-import {
-  resolveViewerCatalog,
-  resolveViewerOriginAllowed
-} from "./data/viewer.server";
+import { ViewerIconHost } from "./components/viewer-icon-host";
+import { installInterfaceSounds } from "./interface-sounds";
+import { getViewerServerStatus } from "./viewer-server-availability.server";
 import {
   ASSETS_BASE_URL,
   CLOUDFLARE_ANALYTICS_TOKEN,
@@ -45,15 +46,16 @@ import {
 } from "./env.server";
 import { middleware } from "./middleware.server";
 import { getClientRules } from "./models/rule";
-import { steamCallbackUrl } from "./models/rule.server";
+import { steamCallbackUrl, viewerKey } from "./models/rule.server";
+import { getUserLoadouts } from "./models/user-loadout.server";
 import { loadOrCreateUserInventory } from "./models/user.server";
 import { getBackground } from "./preferences/background.server";
 import { getLanguage } from "./preferences/language.server";
 import { getToggleable } from "./preferences/toggleable.server";
-import { getSeoLinks, getSeoMeta } from "./root-seo";
+import { getSeoLinks, getSeoMeta, getSeoOverrides } from "./root-seo";
 import { getSession } from "./session.server";
+import { nonEmptyString } from "./shared/misc";
 import styles from "./tailwind.css?url";
-import { nonEmptyString } from "./utils/misc";
 
 const bodyFontUrl =
   "https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wdth,wght@0,62.5..100,400..800;1,62.5..100,400..800&display=swap";
@@ -74,8 +76,14 @@ export const links: LinksFunction = () => [
   { rel: "manifest", href: "/app.webmanifest" }
 ];
 
-export function shouldRevalidate({ currentUrl }: ShouldRevalidateFunctionArgs) {
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl
+}: ShouldRevalidateFunctionArgs) {
   if (currentUrl.pathname === "/craft") {
+    return false;
+  }
+  if (currentUrl.pathname === "/" && nextUrl.pathname === "/") {
     return false;
   }
   return true;
@@ -98,14 +106,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
       viewerAssetsBaseUrl: nonEmptyString(VIEWER_ASSETS_BASE_URL),
       cloudflareAnalyticsToken: CLOUDFLARE_ANALYTICS_TOKEN,
       sourceCommit: SOURCE_COMMIT,
-      viewerOriginAllowed: resolveViewerOriginAllowed({
-        enabled: clientRules.viewerEnabled,
-        hostname: new URL(appUrl).hostname,
-        key: clientRules.viewerKey
-      }),
-      viewerCatalog: clientRules.viewerEnabled
-        ? await resolveViewerCatalog()
-        : undefined,
+      viewerKey: await viewerKey.get(),
+      viewer: await getViewerServerStatus(clientRules.viewerEnabled),
       meta: { appUrl, appSiteName }
     },
     preferences: {
@@ -127,19 +129,26 @@ export async function loader({ request }: LoaderFunctionArgs) {
                         clientRules.inventoryStorageUnitMaxItems
                     })
                   ).getData()
-                : null
+                : null,
+            loadouts: await getUserLoadouts(user.id)
           }
   });
 }
 
 export default function App() {
   const appProps = useLoaderData<typeof loader>();
-  const { footer, header, inventory } = useRootLayout();
+  const { background, page, profile } = useRootLayout();
+  const seoOverrides = getSeoOverrides(useMatches());
+
+  useEffect(() => installInterfaceSounds(), []);
 
   return (
     <AppProvider {...appProps}>
       <html
         className="scrollbar-gutter-stable"
+        data-item-language={
+          appProps.preferences.itemLanguage ?? appProps.preferences.language
+        }
         data-language={appProps.preferences.language}
         lang={appProps.preferences.lang}
         onContextMenu={(event) => event.preventDefault()}
@@ -157,24 +166,29 @@ export default function App() {
           {getSeoLinks(appProps.rules).map((attributes, index) => (
             <link key={index} {...attributes} />
           ))}
-          {getSeoMeta(appProps.rules).map((attributes, index) => (
+          {getSeoMeta(appProps.rules, seoOverrides).map((attributes, index) => (
             <meta key={index} {...attributes} />
           ))}
         </head>
         <body className="overflow-y-scroll bg-stone-800">
           <Splash />
-          <Background />
+          {background && (
+            <Background background={appProps.preferences.background} />
+          )}
           <Console />
           <SyncWarn />
-          {(header || inventory) && (
-            <ItemSelectorProvider>
-              {header && <Header showInventoryFilter={inventory} />}
-              {inventory && <Inventory />}
-            </ItemSelectorProvider>
+          <Header
+            profile={profile}
+            showInventoryFilter={page === "inventory"}
+          />
+          {page === "inventory" && <Inventory />}
+          {page === "loadout" && (
+            <ClientOnly children={() => <LoadoutEditor />} />
           )}
           <Outlet />
-          {footer && <Footer />}
+          <Footer />
           <SyncIndicator />
+          <ViewerIconHost />
           <ScrollRestoration />
 
           <CloudflareAnalyticsScript

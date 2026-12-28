@@ -10,18 +10,23 @@ import { db } from "~/db.server";
 import { users } from "~/db/schema.server";
 import { getRequestContext } from "~/request-context.server";
 import { badRequest, conflict } from "~/responses.server";
-import { isInactive } from "~/utils/inactivity";
+import { isInactive } from "~/shared/inactivity";
 import {
+  createInventory,
   hasInventoryContent,
   loadOrCreateInventory,
   safeLoadInventory
-} from "~/utils/inventory";
+} from "~/shared/inventory";
 import { hasInventoryLoadChanges } from "./inventory-recovery.server";
 import {
   inventoryInactivityResetDays,
   inventoryMaxItems,
   inventoryStorageUnitMaxItems
 } from "./rule.server";
+import {
+  UserLoadoutsDraft,
+  createUserLoadoutsDraft
+} from "./user-loadout.server";
 
 export async function getUserInventoryOptions(userId: string) {
   return {
@@ -117,17 +122,19 @@ export async function existsUser(userId: string) {
 
 async function compareAndSetInventory({
   expectedRevision,
+  loadouts,
   rawInventory,
   recovery,
   userId
 }: {
   expectedRevision: number;
+  loadouts?: UserLoadoutsDraft;
   rawInventory: string;
   recovery?: { changes?: string; rawInventory: string; reason: string };
   userId: string;
 }) {
   const syncedAt = new Date();
-  const statements: D1PreparedStatement[] = [];
+  const statements = loadouts?.getSaveStatements(expectedRevision) ?? [];
 
   if (recovery !== undefined) {
     statements.push(
@@ -262,8 +269,8 @@ export async function manipulateUserInventory({
   userId
 }: {
   manipulate:
-    | ((inventory: CS2Inventory) => void)
-    | ((inventory: CS2Inventory) => Promise<void>);
+    | ((inventory: CS2Inventory, loadouts: UserLoadoutsDraft) => void)
+    | ((inventory: CS2Inventory, loadouts: UserLoadoutsDraft) => Promise<void>);
   syncedAt?: number;
   userId: string;
 }) {
@@ -279,15 +286,20 @@ export async function manipulateUserInventory({
     loadedInventory === undefined && hasInventoryContent(user.rawInventory)
       ? user.rawInventory
       : undefined;
-  const inventory = loadedInventory ?? new CS2Inventory(options);
+  const inventory = loadedInventory ?? createInventory(options);
+  const loadouts = createUserLoadoutsDraft(userId, inventory);
   try {
-    await manipulate(inventory);
+    await manipulate(inventory, loadouts);
   } catch {
     throw badRequest;
   }
   if (syncedAt !== undefined && syncedAt !== user.syncedAt.getTime()) {
     throw conflict;
   }
+  await loadouts.detachRemovedItems(
+    wipedInventory !== undefined ||
+      hasInventoryLoadChanges(inventory.loadChanges)
+  );
 
   const recovery =
     wipedInventory !== undefined
@@ -303,6 +315,7 @@ export async function manipulateUserInventory({
 
   return await compareAndSetInventory({
     expectedRevision: user.inventoryRevision,
+    loadouts,
     rawInventory: inventory.stringify(),
     recovery,
     userId
@@ -311,9 +324,16 @@ export async function manipulateUserInventory({
 
 export async function getUserBasicData(userId: string) {
   const [user] = await db
-    .select({ avatar: users.avatar, name: users.name })
+    .select({ avatar: users.avatar, id: users.id, name: users.name })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
   return user;
+}
+
+export async function resetUserInventory(userId: string) {
+  return await manipulateUserInventory({
+    manipulate: (inventory) => void inventory.removeAll(),
+    userId
+  });
 }

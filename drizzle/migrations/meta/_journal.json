@@ -8,6 +8,20 @@
       "when": 1788526762913,
       "tag": "0000_powerful_goblin_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798465308659,
+      "tag": "0001_loadouts",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798465309379,
+      "tag": "0002_drop_api_auth_tokens",
+      "breakpoints": true
     }
   ]
 }

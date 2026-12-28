@@ -3,17 +3,15 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { CS2ItemTranslationMap } from "@ianlucas/cs2-lib";
-import { english as systemEnglish } from "~/translations/english";
+import * as languages from "~/translations";
 import { serverGlobals } from "./globals";
 
 export type SystemTranslationByLanguage = Record<
   string,
   Record<string, string>
 >;
-export type SystemTranslationTokens = keyof typeof systemEnglish;
+export type SystemTranslationTokens = keyof (typeof languages)["english"];
 
-export function setupTranslation(itemEnglish: CS2ItemTranslationMap) {
-  serverGlobals.systemTranslationByLanguage = { english: systemEnglish };
-  serverGlobals.itemTranslationByLanguage = { english: itemEnglish };
+export function setupTranslation() {
+  serverGlobals.systemTranslationByLanguage = languages;
 }

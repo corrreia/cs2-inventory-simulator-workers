@@ -52,7 +52,7 @@ jobs:
       - name: Build Worker and static assets
         run: npm run build
 
-      - name: Test upstream HTTP API contracts
+      - name: Test the HTTP API
         run: npm run test:api
         env:
           SESSION_SECRET: ci-session-secret

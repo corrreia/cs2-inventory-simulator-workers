@@ -126,12 +126,26 @@ Max number of items a user can add to inventory.
 
 Max items a storage unit can store.
 
+### `inventoryMaxLoadouts`
+
+- **Type:** `number`
+- **Default:** `10`
+
+Max number of loadouts a user can create.
+
 ### `inventoryInactivityResetDays`
 
 - **Type:** `number`
 - **Default:** `0`
 
 Resets (deletes) a user's inventory after this many days without logging into the website or being fetched by the game server. `0` disables the rule. Set a per-user or per-group override to `0` to make them immune.
+
+### `inventoryAllowProfile`
+
+- **Type:** `boolean`
+- **Default:** `true`
+
+Can the user share their inventory and have it viewed at `/profiles/<steamid>`?
 
 ## Inventory items
 
@@ -141,41 +155,6 @@ Resets (deletes) a user's inventory after this many days without logging into th
 - **Default:** `true`
 
 Can the user edit an inventory item?
-
-### `inventoryItemAllowApplySticker`
-
-- **Type:** `boolean`
-- **Default:** `true`
-
-Can the user apply stickers to inventory items?
-
-### `inventoryItemAllowScrapeSticker`
-
-- **Type:** `boolean`
-- **Default:** `true`
-
-Can the user scrape stickers from inventory items?
-
-### `inventoryItemAllowRemoveSticker`
-
-- **Type:** `boolean`
-- **Default:** `true`
-
-Can the user remove stickers from inventory items?
-
-### `inventoryItemAllowApplyPatch`
-
-- **Type:** `boolean`
-- **Default:** `true`
-
-Can the user apply patches to inventory items?
-
-### `inventoryItemAllowRemovePatch`
-
-- **Type:** `boolean`
-- **Default:** `true`
-
-Can the user remove patches from inventory items?
 
 ### `inventoryItemMaxStickers`
 
@@ -192,13 +171,6 @@ Items that already exceed the limit (because it was lowered, or the user left a 
 - **Default:** `-1`
 
 Max number of patches an item can have, following the same rules as `inventoryItemMaxStickers`. The limit is on the number of patches, not on which slots are used.
-
-### `inventoryItemAllowUnlockContainer`
-
-- **Type:** `boolean`
-- **Default:** `true`
-
-Can the user unlock container inventory items?
 
 ### `inventoryItemAllowInspectInGame`
 
@@ -249,7 +221,7 @@ Hides a type from crafting. Example: `agent;case`.
 - **Type:** `string-array`
 - **Default:** _empty_
 
-Hides type from crafting prompt. Example: `sticker`.
+Hides a type from crafting, but still allows it as an attachment. Example: `sticker`.
 
 ### `craftHideModel`
 
@@ -286,12 +258,33 @@ Can the user define Name tag when crafting?
 
 Can the user define Seed when crafting?
 
+### `craftAllowStyle`
+
+- **Type:** `boolean`
+- **Default:** `true`
+
+Can the user define a pet's Style when crafting?
+
+### `craftAllowUpgradeLevel`
+
+- **Type:** `boolean`
+- **Default:** `true`
+
+Can the user define a pet's Stage (upgrade level) when crafting?
+
 ### `craftAllowStatTrak`
 
 - **Type:** `boolean`
 - **Default:** `true`
 
 Can the user define StatTrak when crafting?
+
+### `craftAllowSouvenir`
+
+- **Type:** `boolean`
+- **Default:** `true`
+
+Can the user define Souvenir when crafting? A souvenir's stickers don't need `craftAllowStickers`, aren't hidden by `craftHideType`, and don't count towards `inventoryItemMaxStickers`. Their wear, rotation, position and schema still follow the matching sticker rules.
 
 ### `craftAllowWear`
 
@@ -435,12 +428,33 @@ Can the user define Name tag when editing?
 
 Can the user define Seed when editing?
 
+### `editAllowStyle`
+
+- **Type:** `boolean`
+- **Default:** `true`
+
+Can the user define a pet's Style when editing?
+
+### `editAllowUpgradeLevel`
+
+- **Type:** `boolean`
+- **Default:** `true`
+
+Can the user define a pet's Stage (upgrade level) when editing?
+
 ### `editAllowStatTrak`
 
 - **Type:** `boolean`
 - **Default:** `true`
 
 Can the user define StatTrak when editing?
+
+### `editAllowSouvenir`
+
+- **Type:** `boolean`
+- **Default:** `true`
+
+Can the user define Souvenir when editing? A souvenir's stickers don't need `editAllowStickers`, aren't hidden by `editHideType`, and don't count towards `inventoryItemMaxStickers`. Their wear, rotation, position and schema still follow the matching sticker rules.
 
 ### `editAllowWear`
 
@@ -554,7 +568,7 @@ CSFloat API request headers. Example: `Authorization;Bearer MyAPIToken`.
 ### `viewerEnabled`
 
 - **Type:** `boolean`
-- **Default:** `false`
+- **Default:** `true`
 
 Enable the 3D viewer (e.g. the craft sticker editor). Still gated by a reachable viewer and available rate-limit budget.
 
@@ -581,19 +595,13 @@ Partner key for the 3D viewer. Sent as the iframe `key` and used as a trusted-pa
 
 Can anyone increment the StatTrak count of the user's equipped items using `POST /api/increment-item-stattrak` without an API key? Anonymous requests are rate-limited per item (burst of 50, then 1 increment every 3.6 seconds). Requests with a valid API key are not affected by this rule.
 
-### `apiPublicSprayConsume`
-
-- **Type:** `boolean`
-- **Default:** `false`
-
-Can anyone consume a charge of the user's equipped graffiti using `POST /api/consume-item-spray` without an API key? Anonymous requests are rate-limited per item (1 charge every 30 seconds). Requests with a valid API key are not affected by this rule.
-
 ## Rule overwriting
 
 There are two ways to override rules: by adding records to `GroupRule` and `UserRule` tables. Users can be grouped by creating a record on `Group` table, and then associating each user to a group on `UserGroup`.
 
 1. If the system finds a rule for a user in `UserRule`, that rule will be enforced.
-2. If the system finds a rule for a group the user is in, on `GroupRule` table, that rule will enforced. If the user is associated to multiple groups, the rule for the group with the higher `priority` will be enforced.
+2. Otherwise, if any group the user is in has the rule in `GroupRule`, the rule from the group with the highest `priority` among them will be enforced. If several of those groups share the highest `priority`, the one whose `id` sorts first is used.
+3. Otherwise, the rule's value in `Rule` will be enforced.
 
 > [!TIP]  
-> For example, consider `admin` and `vip` groups - if a user is associated to both, you'd make sure `admin`'s `priority` is higher than `vip`'s.
+> Groups can build on each other. For example, consider `admin` and `vip` groups - if a user is associated to both, you'd make sure `admin`'s `priority` is higher than `vip`'s. `admin` only needs the rules that differ from `vip`: any rule `admin` doesn't override still comes from `vip`.

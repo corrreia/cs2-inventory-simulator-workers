@@ -24,6 +24,7 @@ import {
   craftAllowNametag,
   craftAllowPatches,
   craftAllowSeed,
+  craftAllowSouvenir,
   craftAllowStatTrak,
   craftAllowStickerRotation,
   craftAllowStickers,
@@ -31,6 +32,8 @@ import {
   craftAllowStickerWear,
   craftAllowStickerX,
   craftAllowStickerY,
+  craftAllowStyle,
+  craftAllowUpgradeLevel,
   craftAllowWear,
   craftHideCategory,
   craftHideFilterType,
@@ -46,6 +49,7 @@ import {
   editAllowNametag,
   editAllowPatches,
   editAllowSeed,
+  editAllowSouvenir,
   editAllowStatTrak,
   editAllowStickerRotation,
   editAllowStickers,
@@ -53,30 +57,26 @@ import {
   editAllowStickerWear,
   editAllowStickerX,
   editAllowStickerY,
+  editAllowStyle,
+  editAllowUpgradeLevel,
   editAllowWear,
   editHideCategory,
   editHideId,
   editHideModel,
   editHideType,
-  inventoryItemAllowApplyPatch,
-  inventoryItemAllowApplySticker,
+  inventoryAllowProfile,
   inventoryItemAllowEdit,
   inventoryItemAllowInspectInGame,
-  inventoryItemAllowRemovePatch,
-  inventoryItemAllowRemoveSticker,
-  inventoryItemAllowScrapeSticker,
   inventoryItemAllowShare,
-  inventoryItemAllowUnlockContainer,
   inventoryItemEquipHideModel,
   inventoryItemEquipHideType,
   inventoryItemMaxPatches,
   inventoryItemMaxStickers,
   inventoryMaxItems,
+  inventoryMaxLoadouts,
   inventoryStorageUnitMaxItems,
   viewerAttachmentsOnly,
   viewerEnabled,
-  viewerKey,
-  loadRuleStrings,
   Rule
 } from "./rule.server";
 
@@ -86,26 +86,8 @@ export async function setupRules() {
   );
 }
 
-export async function getRules<T extends Record<string, Rule<string, unknown>>>(
-  rules: T,
-  userId?: string
-): Promise<{
-  [K in keyof T]: T[K]["defaultValue"];
-}> {
-  const entries = Object.entries(rules);
-  const values = await loadRuleStrings(
-    entries.map(([, rule]) => rule.name),
-    userId
-  );
-  return Object.fromEntries(
-    entries.map(([name, rule]) => [name, rule.resolve(values.get(rule.name))])
-  ) as {
-    [K in keyof T]: T[K]["defaultValue"];
-  };
-}
-
 export async function getClientRules(userId?: string) {
-  return await getRules(
+  return await Rule.getMany(
     {
       appCacheInventory,
       appFaviconMimeType,
@@ -127,6 +109,7 @@ export async function getClientRules(userId?: string) {
       craftAllowNametag,
       craftAllowPatches,
       craftAllowSeed,
+      craftAllowSouvenir,
       craftAllowStatTrak,
       craftAllowStickerRotation,
       craftAllowStickers,
@@ -134,6 +117,8 @@ export async function getClientRules(userId?: string) {
       craftAllowStickerWear,
       craftAllowStickerX,
       craftAllowStickerY,
+      craftAllowStyle,
+      craftAllowUpgradeLevel,
       craftAllowWear,
       craftHideCategory,
       craftHideFilterType,
@@ -149,6 +134,7 @@ export async function getClientRules(userId?: string) {
       editAllowNametag,
       editAllowPatches,
       editAllowSeed,
+      editAllowSouvenir,
       editAllowStatTrak,
       editAllowStickerRotation,
       editAllowStickerSchema,
@@ -156,29 +142,26 @@ export async function getClientRules(userId?: string) {
       editAllowStickerWear,
       editAllowStickerX,
       editAllowStickerY,
+      editAllowStyle,
+      editAllowUpgradeLevel,
       editAllowWear,
       editHideCategory,
       editHideId,
       editHideModel,
       editHideType,
-      inventoryItemAllowApplyPatch,
-      inventoryItemAllowApplySticker,
+      inventoryAllowProfile,
       inventoryItemAllowEdit,
       inventoryItemAllowInspectInGame,
-      inventoryItemAllowRemovePatch,
-      inventoryItemAllowRemoveSticker,
-      inventoryItemAllowScrapeSticker,
       inventoryItemAllowShare,
-      inventoryItemAllowUnlockContainer,
       inventoryItemEquipHideModel,
       inventoryItemEquipHideType,
       inventoryItemMaxPatches,
       inventoryItemMaxStickers,
       inventoryMaxItems,
+      inventoryMaxLoadouts,
       inventoryStorageUnitMaxItems,
       viewerAttachmentsOnly,
-      viewerEnabled,
-      viewerKey
+      viewerEnabled
     },
     userId
   );

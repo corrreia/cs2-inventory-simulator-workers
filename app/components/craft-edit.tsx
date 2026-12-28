@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import { useRules, useTranslate } from "./app-context";
 import { useEditItemFilter } from "./hooks/use-item-hide-filters";
+import { EditorActions } from "./editor-actions";
 import { ItemEditor, ItemEditorAttributes } from "./item-editor";
 import { ModalButton } from "./modal-button";
 
@@ -33,6 +34,7 @@ export function CraftEdit({
     editAllowNametag,
     editAllowPatches,
     editAllowSeed,
+    editAllowSouvenir,
     editAllowStatTrak,
     editAllowStickerRotation,
     editAllowStickerSchema,
@@ -40,6 +42,8 @@ export function CraftEdit({
     editAllowStickerWear,
     editAllowStickerX,
     editAllowStickerY,
+    editAllowStyle,
+    editAllowUpgradeLevel,
     editAllowWear,
     editHideType,
     inventoryItemMaxPatches,
@@ -52,7 +56,10 @@ export function CraftEdit({
   const isHideNameTag = !editAllowNametag;
   const isHideSeed = !editAllowSeed;
   const isHideStatTrak = !editAllowStatTrak;
+  const isHideSouvenir = !editAllowSouvenir;
   const isHideWear = !editAllowWear;
+  const isHideStyle = !editAllowStyle;
+  const isHideUpgradeLevel = !editAllowUpgradeLevel;
   const isHideStickerRotation = !editAllowStickerRotation;
   const isHideStickerSchema = !editAllowStickerSchema;
   const isHideStickerWear = !editAllowStickerWear;
@@ -94,6 +101,7 @@ export function CraftEdit({
         isHideNameTag={isHideNameTag}
         isHidePatches={isHidePatches}
         isHideSeed={isHideSeed}
+        isHideSouvenir={isHideSouvenir}
         isHideStatTrak={isHideStatTrak}
         isHideStickerRotation={isHideStickerRotation}
         isHideStickerSchema={isHideStickerSchema}
@@ -101,6 +109,8 @@ export function CraftEdit({
         isHideStickerWear={isHideStickerWear}
         isHideStickerX={isHideStickerX}
         isHideStickerY={isHideStickerY}
+        isHideStyle={isHideStyle}
+        isHideUpgradeLevel={isHideUpgradeLevel}
         isHideWear={isHideWear}
         item={item}
         keychainFilter={filterStickerOrPatch}
@@ -108,7 +118,7 @@ export function CraftEdit({
         patchFilter={filterStickerOrPatch}
         stickerFilter={filterStickerOrPatch}
       />
-      <div className="my-6 flex justify-center gap-2">
+      <EditorActions>
         <ModalButton
           children={translate("EditorCancel")}
           onClick={onClose}
@@ -116,10 +126,11 @@ export function CraftEdit({
         />
         <ModalButton
           children={translate("EditorSave")}
+          disabled={attributes === undefined}
           onClick={handleSubmit}
           variant="primary"
         />
-      </div>
+      </EditorActions>
     </>
   );
 }

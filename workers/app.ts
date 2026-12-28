@@ -5,7 +5,7 @@
 
 import { CS2Economy, CS2_ITEMS } from "@ianlucas/cs2-lib";
 import { createRequestHandler } from "react-router";
-import { loadItemTranslation } from "../app/item-translation.server";
+import { loadItemTranslationMap } from "../app/item-translation.server";
 import { runWithRequestContext } from "../app/request-context.server";
 import { setupTranslation } from "../app/translation.server";
 
@@ -16,11 +16,13 @@ const requestHandler = createRequestHandler(
 
 let initialization: Promise<void> | undefined;
 
-function initialize(request: Request) {
+function initialize() {
   initialization ??= (async () => {
-    const itemTranslationMap = await loadItemTranslation(request, "english");
-    CS2Economy.load({ items: CS2_ITEMS, language: itemTranslationMap });
-    setupTranslation(itemTranslationMap);
+    CS2Economy.load({
+      items: CS2_ITEMS,
+      language: await loadItemTranslationMap("english")
+    });
+    setupTranslation();
   })().catch((error) => {
     initialization = undefined;
     throw error;
@@ -31,7 +33,7 @@ function initialize(request: Request) {
 export default {
   async fetch(request) {
     return runWithRequestContext(async () => {
-      await initialize(request);
+      await initialize();
       return requestHandler(request);
     });
   }

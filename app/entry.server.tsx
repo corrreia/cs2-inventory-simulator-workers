@@ -5,9 +5,18 @@
 
 import { isbot } from "isbot";
 import { renderToReadableStream } from "react-dom/server";
-import type { EntryContext } from "react-router";
-import { ServerRouter } from "react-router";
+import type { EntryContext, HandleErrorFunction } from "react-router";
+import { isRouteErrorResponse, ServerRouter } from "react-router";
+import { logError } from "./shared/monitoring";
+
 const ABORT_DELAY = 5_000;
+
+export const handleError: HandleErrorFunction = (error, { request }) => {
+  if (request.signal.aborted || isRouteErrorResponse(error)) {
+    return;
+  }
+  logError("Request failed.", { error });
+};
 
 export default async function handleRequest(
   request: Request,
@@ -25,7 +34,7 @@ export default async function handleRequest(
         signal: controller.signal,
         onError(error: unknown) {
           responseStatusCode = 500;
-          console.error(error);
+          logError("Streaming render failed.", { error });
         }
       }
     );
