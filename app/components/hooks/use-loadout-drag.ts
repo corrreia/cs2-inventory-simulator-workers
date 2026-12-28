@@ -68,6 +68,15 @@ export function useLoadoutDrag(
   }
 
   useEffect(() => {
+    function updateTarget(item: CS2InventoryItem) {
+      const target = findDropTarget(pointerRef.current.x, pointerRef.current.y);
+      setDrag((current) =>
+        current !== undefined && isSameTarget(current.target, target)
+          ? current
+          : { item, target }
+      );
+    }
+
     function handlePointerMove(event: PointerEvent) {
       const press = pressRef.current;
       if (press === undefined) {
@@ -87,12 +96,15 @@ export function useLoadoutDrag(
       }
       pointerRef.current = { x, y };
       moveGhost();
-      const target = findDropTarget(x, y);
-      setDrag((current) =>
-        current !== undefined && isSameTarget(current.target, target)
-          ? current
-          : { item: press.item, target }
-      );
+      updateTarget(press.item);
+    }
+
+    // The page moves under a still pointer when a drag scrolls it.
+    function handleScroll() {
+      const press = pressRef.current;
+      if (press?.dragging) {
+        updateTarget(press.item);
+      }
     }
 
     function handlePointerUp(event: PointerEvent) {
@@ -116,10 +128,12 @@ export function useLoadoutDrag(
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
     window.addEventListener("pointercancel", handlePointerCancel);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("pointercancel", handlePointerCancel);
+      window.removeEventListener("scroll", handleScroll);
     };
   }, []);
 

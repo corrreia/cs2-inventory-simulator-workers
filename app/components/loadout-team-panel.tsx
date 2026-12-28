@@ -226,7 +226,7 @@ export function LoadoutTeamPanel({
   const area = (
     <div
       className={clsx(
-        "group/area relative h-[55dvh] w-full shrink-0 max-lg:order-first lg:h-full lg:w-[38%]",
+        "group/area relative h-[55dvh] min-h-96 w-full shrink-0 max-lg:order-first lg:h-full lg:min-h-0 lg:w-[38%]",
         isAreaValidTarget &&
           "outline-2 -outline-offset-2 outline-white outline-dashed"
       )}

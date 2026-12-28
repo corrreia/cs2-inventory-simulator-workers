@@ -330,10 +330,11 @@ export function LoadoutEditor() {
     if (filter.group !== group) {
       changeFilter({ group, modelKey: "all" });
       scrollToItems();
+    } else if (filter.modelKey !== "all") {
+      changeFilter({ group, modelKey: "all" });
+      scrollToItems();
     } else {
-      changeFilter(
-        filter.modelKey !== "all" ? { group, modelKey: "all" } : ALL_ITEMS
-      );
+      changeFilter(ALL_ITEMS);
     }
   }
 
