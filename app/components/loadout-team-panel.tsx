@@ -50,7 +50,7 @@ const TEAM_STYLES = {
     color: "text-ct",
     highlight: "bg-ct",
     title: "LoadoutEquipCT",
-    unselectedTitle: "opacity-80"
+    unselectedTitle: "bg-black/60 opacity-80"
   },
   [CS2Team.T]: {
     background:
@@ -58,7 +58,7 @@ const TEAM_STYLES = {
     color: "text-t",
     highlight: "bg-t",
     title: "LoadoutEquipT",
-    unselectedTitle: "opacity-30"
+    unselectedTitle: "bg-black/60 opacity-80"
   }
 } as const;
 
@@ -275,7 +275,7 @@ export function LoadoutTeamPanel({
             "absolute bottom-3 left-1/2 z-1 w-max max-w-39 -translate-x-1/2 rounded-[3px] border px-1.5 py-0.5 text-[15px] font-bold whitespace-nowrap italic transition-all duration-250 max-lg:hidden lg:bottom-5 lg:max-w-60 lg:px-3 lg:py-1 lg:text-xl",
             isSelected
               ? [styles.highlight, "border-transparent text-black"]
-              : [styles.unselectedTitle, "group-hover/area:opacity-60"]
+              : [styles.unselectedTitle, "group-hover/area:opacity-100"]
           )}
         >
           {/* Room for the last italic letter, which leans past the text. */}
