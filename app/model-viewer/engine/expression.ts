@@ -176,6 +176,9 @@ export function evaluate(
       if (/^(float|int|bool)\d?$/.test(token)) {
         return args.length === 1 ? args[0] : args.flat();
       }
+      if (token === "exists") {
+        return Number(args[0] !== undefined);
+      }
       if (token === "dot") {
         const [a, b] = args as number[][];
         return a.reduce((sum, x, i) => sum + x * b[i], 0);

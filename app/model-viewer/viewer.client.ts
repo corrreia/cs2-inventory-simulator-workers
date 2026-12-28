@@ -21,6 +21,8 @@ export class ModelView {
   private model: ItemModel | undefined;
   /** Counts the items asked for, so a slow one doesn't replace a later one. */
   private generation = 0;
+  /** What gives the model shown its size. */
+  private build = "";
   private isOnScreen = false;
   private isDisposed = false;
   private last = 0;
@@ -65,8 +67,28 @@ export class ModelView {
     if (item === undefined) {
       throw new Error(`Item ${input.id} has no model.`);
     }
+    const build = `${look.pattern}/${look.level}`;
+    const view = {
+      side: [
+        "glove",
+        "keychain",
+        "melee",
+        "sticker",
+        "tool",
+        "weapon"
+      ].includes(item.type),
+      yaw: item.type === "melee" ? 180 : 0
+    };
     if (this.model?.item.id === item.id) {
       await this.model.update(look);
+      if (
+        mine === this.generation &&
+        item.type === "pet" &&
+        build !== this.build
+      ) {
+        this.build = build;
+        this.stage.show(this.model.root, view);
+      }
     } else {
       const model = await ItemModel.load(
         item,
@@ -84,10 +106,8 @@ export class ModelView {
       this.stage.clear();
       this.model?.dispose();
       this.model = model;
-      this.stage.show(model.root, {
-        side: ["glove", "melee", "weapon"].includes(item.type),
-        yaw: item.type === "melee" ? 180 : 0
-      });
+      this.build = build;
+      this.stage.show(model.root, view);
       this.stage.animated =
         model.mixer !== undefined && !prefersReducedMotion();
     }

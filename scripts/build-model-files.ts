@@ -10,7 +10,6 @@ import { CS2_MODEL_MATERIALS } from "@ianlucas/cs2-lib/model-materials";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const SHOWN: string[] = ["agent", "glove", "melee", "pet", "weapon"];
 const lib = process.env.CS2_LIB_DIR;
 if (lib === undefined) {
   throw new Error("Set CS2_LIB_DIR to a cs2-lib checkout with extracted data.");
@@ -30,8 +29,8 @@ const published: Record<string, unknown> = CS2_MODEL_MATERIALS;
 
 const paths: Record<string, string> = {};
 const materials: Record<string, unknown> = {};
-for (const { id, modelPath, type } of CS2_ITEMS) {
-  if (!SHOWN.includes(type) || modelPath === undefined) {
+for (const { id, modelPath } of CS2_ITEMS) {
+  if (modelPath === undefined) {
     continue;
   }
   const path = extracted.get(id) ?? modelPath;

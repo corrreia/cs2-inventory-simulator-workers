@@ -59,7 +59,9 @@ export async function applyWeaponEffects(
   material: THREE.MeshStandardMaterial,
   params: Params,
   textures: Textures,
-  lightDirection: THREE.Vector3
+  lightDirection: THREE.Vector3,
+  /** The channel of the surface texture that says where the effects show. */
+  mask: "r" | "b" | "none" = "r"
 ) {
   const number = (name: string, fallback: number) =>
     typeof params[name] === "number" ? (params[name] as number) : fallback;
@@ -106,8 +108,13 @@ export async function applyWeaponEffects(
     return;
   }
   material.userData.effects = uniforms;
-  material.customProgramCacheKey = () => `painted:${key}`;
-  material.onBeforeCompile = (shader) => {
+  // A painted weapon's surface is ready to use; a charm's still needs reading.
+  const compile =
+    mask === "r" ? undefined : material.onBeforeCompile.bind(material);
+  const before = mask === "r" ? "painted" : material.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${before}:${mask}:${key}`;
+  material.onBeforeCompile = (shader, renderer) => {
+    compile?.(shader, renderer);
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -128,7 +135,7 @@ vec3 iridescent(vec3 specular, vec3 hue, float amount) {
       .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
-float effectMask = texture2D(roughnessMap, vRoughnessMapUv).r;
+float effectMask = ${mask === "none" ? "1.0" : `texture2D(roughnessMap, vRoughnessMapUv).${mask}`};
 ${pearl !== 0 ? PEARLESCENCE : ""}
 ${intensity > 0 ? GLITTER : ""}`
       )
