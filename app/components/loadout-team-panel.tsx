@@ -34,6 +34,7 @@ import {
 import { LOADOUT_GROUP_LABELS } from "~/shared/loadout-labels";
 import { range } from "~/shared/number";
 import { useInventory, useTranslate } from "./app-context";
+import { useIsDesktop } from "./hooks/use-is-desktop";
 import type { LoadoutDropTarget } from "./hooks/use-loadout-drag";
 import { LoadoutAgent } from "./loadout-agent";
 import type { LoadoutFilter } from "./loadout-items-filter";
@@ -101,6 +102,8 @@ export function LoadoutTeamPanel({
   const [inventory] = useInventory();
   const styles = TEAM_STYLES[team];
   const isCT = team === CS2Team.CT;
+  // Phones show one team at a time, so the other agent isn't loaded.
+  const isShown = useIsDesktop() || isSelected;
   const agent = getSlotItem("customplayer");
   const isAreaValidTarget =
     isSelected &&
@@ -257,7 +260,7 @@ export function LoadoutTeamPanel({
         ))}
       </div>
       <div className="size-full">
-        {agent !== undefined && (
+        {isShown && agent !== undefined && (
           <LoadoutAgent
             className={clsx(
               "size-full transition-[opacity,filter] duration-250",
@@ -269,7 +272,7 @@ export function LoadoutTeamPanel({
         )}
         <div
           className={clsx(
-            "absolute top-3 left-1/2 z-1 w-max max-w-39 -translate-x-1/2 rounded-[3px] border px-1.5 py-0.5 text-[15px] font-bold whitespace-nowrap italic transition-all duration-250 max-lg:hidden lg:top-5 lg:max-w-60 lg:px-3 lg:py-1 lg:text-xl",
+            "absolute bottom-3 left-1/2 z-1 w-max max-w-39 -translate-x-1/2 rounded-[3px] border px-1.5 py-0.5 text-[15px] font-bold whitespace-nowrap italic transition-all duration-250 max-lg:hidden lg:bottom-5 lg:max-w-60 lg:px-3 lg:py-1 lg:text-xl",
             isSelected
               ? [styles.highlight, "border-transparent text-black"]
               : [styles.unselectedTitle, "group-hover/area:opacity-60"]
@@ -313,7 +316,7 @@ export function LoadoutTeamPanel({
   return (
     <div
       className={clsx(
-        "font-display relative flex-col lg:absolute lg:top-0 lg:flex lg:h-full lg:w-[72.5%] lg:flex-row",
+        "font-display relative isolate flex-col lg:absolute lg:top-0 lg:flex lg:h-full lg:w-[72.5%] lg:flex-row",
         styles.color,
         isCT ? "lg:left-0" : "lg:right-0",
         isSelected ? "flex lg:z-2" : "hidden lg:z-1"
@@ -321,7 +324,7 @@ export function LoadoutTeamPanel({
     >
       <div
         className={clsx(
-          "pointer-events-none absolute inset-0 transition-opacity duration-250",
+          "pointer-events-none absolute inset-0 -z-1 transition-opacity duration-250",
           styles.background,
           !isSelected && "opacity-0"
         )}

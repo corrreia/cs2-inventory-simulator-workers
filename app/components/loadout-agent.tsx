@@ -14,7 +14,7 @@ import { useViewerStatus } from "./hooks/use-viewer-status";
 import { ItemImage } from "./item-image";
 import { Viewer } from "./viewer";
 
-const LOADOUT_AGENT_ZOOM = 0.2;
+const LOADOUT_AGENT_ZOOM = 0.4;
 
 interface LoadoutAgentProps {
   item: CS2InventoryItem | CS2BaseInventoryItem;
