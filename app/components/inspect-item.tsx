@@ -24,11 +24,9 @@ import { clientGlobals } from "~/globals";
 import { getInventoryItemShareUrl } from "~/inventory.client";
 import { wearToString } from "~/shared/economy";
 import { usePreferences, useTranslate, useUser } from "./app-context";
-import { useItemViewer } from "./hooks/use-item-viewer";
 import { useKeyRelease } from "./hooks/use-key-release";
+import { useShowsModel } from "./hooks/use-shows-model";
 import { useTimedState } from "./hooks/use-timed-state";
-import { useViewer } from "./hooks/use-viewer";
-import { useViewerStatus } from "./hooks/use-viewer-status";
 import { HighlightReelPopup } from "./highlight-reel-popup";
 import { InGameOverlay } from "./in-game-overlay";
 import { InfoIcon } from "./info-icon";
@@ -42,8 +40,7 @@ import { UseItemFooter } from "./use-item-footer";
 import { VideoClipIcon } from "./video-clip-icon";
 import { ViewerOverlay } from "./viewer-overlay";
 
-// Room for the name above and the buttons below.
-const INSPECT_MODEL = { margin: 1.25, tallMargin: 1.75 };
+const INSPECT_MODEL = { margin: 1.15 };
 
 interface InspectItemProps {
   item: CS2InventoryItem;
@@ -80,7 +77,7 @@ export function InspectItemHeader({
               icon !== undefined ? "text-left" : "text-center"
             )}
           >
-            <div className="font-display text-[36px] leading-tight font-medium text-white/90">
+            <div className="font-display text-2xl leading-tight font-medium text-white/90 sm:text-[36px]">
               {title ?? nameItemString(item)}
             </div>
             {subtitle !== undefined && (
@@ -226,7 +223,7 @@ function InspectItemDescription({ item }: { item: CS2InventoryItem }) {
     return null;
   }
   return (
-    <div className="scrollbar-transparent m-auto max-h-48 max-w-5xl overflow-y-auto px-24 pb-4 lg:w-5xl">
+    <div className="scrollbar-transparent m-auto max-h-32 max-w-5xl overflow-y-auto px-6 pb-4 lg:max-h-48 lg:w-5xl lg:px-24">
       {isSealedGraffiti ? (
         <p className="mt-4 whitespace-pre-wrap text-neutral-300">
           {translate("ItemSealedGraffitiDesc")}
@@ -248,42 +245,32 @@ function InspectItemDescription({ item }: { item: CS2InventoryItem }) {
   );
 }
 
-/** What goes over either 3D viewer. */
-function InspectItemControls({ item, onClose, ownerId }: InspectItemProps) {
+function InspectItemModel({ item, onClose, ownerId }: InspectItemProps) {
   const translate = useTranslate();
   const { infoButton, infoTooltip } = useInspectInfo(item);
   return (
-    <>
-      <div className="pointer-events-none absolute bottom-8 left-0 w-full">
-        <InspectItemDescription item={item} />
-        <UseItemFooter
-          left={
-            <>
-              {infoButton}
-              <InspectItemShareButton item={item} ownerId={ownerId} />
-              <InspectItemHighlightButton item={item} />
-            </>
-          }
-          right={
-            <>
+    <ViewerOverlay
+      footer={
+        <>
+          <InspectItemDescription item={item} />
+          <UseItemFooter
+            left={
+              <>
+                {infoButton}
+                <InspectItemShareButton item={item} ownerId={ownerId} />
+                <InspectItemHighlightButton item={item} />
+              </>
+            }
+            right={
               <ModalButton
                 variant="secondary"
                 onClick={onClose}
                 children={translate("InspectClose")}
               />
-            </>
-          }
-        />
-      </div>
-      {infoTooltip}
-    </>
-  );
-}
-
-function InspectItemModel(props: InspectItemProps) {
-  const { item } = props;
-  return (
-    <ViewerOverlay
+            }
+          />
+        </>
+      }
       header={<InspectItemHeader item={item} />}
       viewer={
         <ModelViewer
@@ -294,26 +281,7 @@ function InspectItemModel(props: InspectItemProps) {
         />
       }
     >
-      <InspectItemControls {...props} />
-    </ViewerOverlay>
-  );
-}
-
-function InspectItem3d(props: InspectItemProps) {
-  const { item } = props;
-  const { api, viewerProps } = useViewer({ item });
-  const viewerStatus = useViewerStatus(api);
-
-  if (viewerStatus.isUnavailable) {
-    return <InspectItem2d {...props} />;
-  }
-
-  return (
-    <ViewerOverlay
-      header={<InspectItemHeader item={item} />}
-      viewerProps={viewerProps}
-    >
-      <InspectItemControls {...props} />
+      {infoTooltip}
     </ViewerOverlay>
   );
 }
@@ -405,7 +373,7 @@ export function InspectInventoryItem({
 }
 
 export function InspectItem({ item, onClose, ownerId }: InspectItemProps) {
-  const viewer = useItemViewer(item);
+  const showsModel = useShowsModel(item);
 
   useKeyRelease("Escape", onClose);
 
@@ -416,10 +384,8 @@ export function InspectItem({ item, onClose, ownerId }: InspectItemProps) {
     };
   }, []);
 
-  return viewer === "model" ? (
+  return showsModel ? (
     <InspectItemModel item={item} onClose={onClose} ownerId={ownerId} />
-  ) : viewer === "embed" ? (
-    <InspectItem3d item={item} onClose={onClose} ownerId={ownerId} />
   ) : (
     <InspectItem2d item={item} onClose={onClose} ownerId={ownerId} />
   );

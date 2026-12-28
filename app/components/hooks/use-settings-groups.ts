@@ -14,7 +14,6 @@ import { ComponentType } from "react";
 import {
   useInventory,
   usePreferences,
-  useRules,
   useTranslate
 } from "~/components/app-context";
 import { SettingsMasterVolume } from "~/components/settings-master-volume";
@@ -62,7 +61,6 @@ export type SettingsGroup = {
 
 export function useSettingsGroups(): SettingsGroup[] {
   const translate = useTranslate();
-  const { viewerEnabled } = useRules();
   const [inventory] = useInventory();
   const languageOptions = languages.map(({ countries, name }) => ({
     image: `/images/flags/${countries[0].toUpperCase()}.svg`,
@@ -110,7 +108,7 @@ export function useSettingsGroups(): SettingsGroup[] {
           key: "statsForNerds",
           label: translate("SettingsStatsForNerds")
         },
-        viewerEnabled && {
+        {
           type: "toggle",
           key: "prefer2dStickerEditor",
           label: translate("SettingsPrefer2dStickerEditor")

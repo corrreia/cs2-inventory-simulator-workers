@@ -77,7 +77,7 @@ export class NameTag {
     context.textAlign = "center";
     context.textBaseline = "middle";
     const font = (size: number) =>
-      (context.font = `600 ${size}px "Noto Sans", sans-serif`);
+      (context.font = `600 ${size}px "Noto Sans Variable", sans-serif`);
     let size = 84;
     font(size);
     const wide = PANEL.width / Math.max(1, context.measureText(name).width);

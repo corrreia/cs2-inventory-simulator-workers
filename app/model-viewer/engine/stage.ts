@@ -7,7 +7,6 @@ import { ContactShadow } from "./contact-shadow";
 
 interface Environment {
   /** Page background, top and bottom. */
-  background: [string, string];
   intensity: number;
   key: { color: number; intensity: number; position: [number, number, number] };
   shadow: number;
@@ -65,7 +64,6 @@ const sceneOf = (...objects: THREE.Object3D[]) =>
 // All drawn here by code: no photographs, so nothing to license.
 export const ENVIRONMENTS = {
   sky: {
-    background: ["#505050", "#a0a0a0"],
     blur: 0.02,
     build: () =>
       sceneOf(
@@ -79,7 +77,6 @@ export const ENVIRONMENTS = {
     shadow: 0.55
   },
   studio: {
-    background: ["#17191d", "#3a3e46"],
     blur: 0,
     build: () =>
       sceneOf(
@@ -96,7 +93,6 @@ export const ENVIRONMENTS = {
     shadow: 0.8
   },
   sunset: {
-    background: ["#3c3550", "#d08a5c"],
     blur: 0,
     build: () =>
       sceneOf(
@@ -115,8 +111,6 @@ export const ENVIRONMENTS = {
 export type EnvironmentName = keyof typeof ENVIRONMENTS;
 
 export interface StageOptions {
-  /** Paint the environment's background; otherwise the page shows through. */
-  background?: boolean;
   environment?: EnvironmentName;
   /** Turn and zoom with the pointer. */
   interactive?: boolean;
@@ -125,6 +119,8 @@ export interface StageOptions {
   tallMargin?: number;
   /** A floor that reflects the item. */
   mirror?: boolean;
+  /** The screen's own by default. */
+  pixelRatio?: number;
   shadows?: boolean;
 }
 
@@ -168,6 +164,7 @@ export class Stage {
   /** Draw until then as well. */
   private staleUntil = 0;
   private dirtyUntil = 0;
+  private isCompiling = false;
   private moved = false;
   private view: View | undefined;
   private readonly frames: number[] = [];
@@ -178,7 +175,7 @@ export class Stage {
     private readonly options: StageOptions = {}
   ) {
     const { renderer, scene, key } = this;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(options.pixelRatio ?? Math.min(devicePixelRatio, 2));
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -275,10 +272,6 @@ void main() {
       .normalize()
       .add(this.key.target.position);
     this.contact.opacity = environment.shadow;
-    if (this.options.background) {
-      const [top, bottom] = environment.background;
-      this.host.style.background = `linear-gradient(${top}, ${bottom})`;
-    }
     this.placeLight();
   }
 
@@ -360,6 +353,40 @@ void main() {
     this.controls.minDistance = distance * 0.15;
     this.controls.maxDistance = distance * 3;
     this.controls.update();
+  }
+
+  /** Turns to a point, from the way it faces; without one, to the whole item. */
+  focus(target?: { normal: THREE.Vector3; point: THREE.Vector3 }) {
+    if (target === undefined) {
+      this.moved = false;
+      this.frame();
+    } else {
+      this.moved = true;
+      const reach = this.bounds.getSize(new THREE.Vector3()).length() * 0.75;
+      this.controls.target.copy(target.point);
+      this.camera.position
+        .copy(target.normal)
+        .setY(target.normal.y * 0.4)
+        .normalize()
+        .multiplyScalar(reach)
+        .add(target.point);
+    }
+    this.controls.update();
+    this.refresh();
+  }
+
+  /** What it draws now, as an image. */
+  async capture(type: string, quality: number): Promise<Blob> {
+    // The drawing is only there until the browser shows it.
+    this.stale = true;
+    this.render(performance.now());
+    return new Promise((resolve, reject) =>
+      this.renderer.domElement.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("Empty canvas."))),
+        type,
+        quality
+      )
+    );
   }
 
   private placeFloor() {
@@ -450,6 +477,9 @@ void main() {
 
   /** Draws only when something moved or changed. */
   tick(time: number) {
+    if (this.isCompiling) {
+      return;
+    }
     if (
       this.controls.update() ||
       this.dirty ||
@@ -488,5 +518,27 @@ void main() {
       }
     }
     this.renderer.render(this.scene, this.camera);
+    // Without it, NVIDIA's OpenGL driver may show a frame before it is complete.
+    this.renderer.getContext().flush();
+    // What waits for its shader was left out.
+    if (!this.renderer.info.programs?.every((program) => isReady(program))) {
+      this.refresh();
+    }
   }
+
+  /** Keeps the last frame up until the shaders something needs are ready. */
+  async compile(root: THREE.Object3D) {
+    this.isCompiling = true;
+    try {
+      await this.renderer.compileAsync(root, this.camera, this.scene);
+    } finally {
+      this.isCompiling = false;
+      this.refresh();
+    }
+  }
+}
+
+/** Its types leave this out. */
+function isReady(program: THREE.WebGLProgram) {
+  return (program as unknown as { isReady(): boolean }).isReady();
 }

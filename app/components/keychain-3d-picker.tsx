@@ -33,17 +33,16 @@ import { useTranslate } from "./app-context";
 import {
   AttachmentEditorDrawer,
   attachmentName,
-  AttachmentSlotsDrawer,
-  FORM_ECHO_WINDOW_MS
+  AttachmentSlotsDrawer
 } from "./attachment-3d-drawer";
 import { ButtonWithTooltip } from "./button-with-tooltip";
 import { EditorLabel } from "./editor-label";
 import { EditorStepRangeWithInput } from "./editor-step-range-with-input";
 import { HighlightPicker } from "./highlight-picker";
 import { useNameItemString } from "./hooks/use-name-item";
-import { useViewer } from "./hooks/use-viewer";
-import { useViewerStatus } from "./hooks/use-viewer-status";
+import { useShowsModel } from "./hooks/use-shows-model";
 import { ItemImage } from "./item-image";
+import { ModelViewer } from "./model-viewer";
 import { ModalButton } from "./modal-button";
 import { Presence } from "./presence";
 import { SelectKeychainModal } from "./select-keychain-modal";
@@ -63,31 +62,11 @@ function toKeychain(keychains: Keychains): Keychain | undefined {
   return keychains[lowest];
 }
 
-function withLocalHighlight(
-  incoming: Keychain | undefined,
-  local: Keychain | undefined
-): Keychain | undefined {
-  return incoming !== undefined && incoming.id === local?.id
-    ? { ...incoming, highlight: incoming.highlight ?? local.highlight }
-    : incoming;
-}
+type Position = { x: number; y: number; z: number };
 
-function keychainsEqual(
-  a: Keychain | undefined,
-  b: Keychain | undefined
-): boolean {
-  if (a === undefined || b === undefined) {
-    return a === b;
-  }
-  return (
-    a.id === b.id &&
-    a.highlight === b.highlight &&
-    (a.seed ?? CS2_MIN_KEYCHAIN_SEED) === (b.seed ?? CS2_MIN_KEYCHAIN_SEED) &&
-    a.x === b.x &&
-    a.y === b.y &&
-    a.z === b.z
-  );
-}
+// Room for the header and the drawers.
+const VIEWER_OPTIONS = { margin: 1.15, tallMargin: 1.75 };
+const AXES = ["x", "y", "z"] as const;
 
 function Keychain3dEditorOverlay({
   forItem,
@@ -118,30 +97,14 @@ function Keychain3dEditorOverlay({
   const [keychain, setKeychain] = useState<Keychain | undefined>(() =>
     toKeychain(value)
   );
-  const [initialItem] = useState<CS2BaseInventoryItem>(() => {
-    const initial = toKeychain(value);
-    return {
-      id: forItem.id,
-      seed,
-      wear,
-      statTrak,
-      nameTag,
-      stickers,
-      keychains: initial !== undefined ? { 0: initial } : undefined
-    };
-  });
-  const { api, viewerProps } = useViewer({ item: initialItem });
-
   const [selected, setSelected] = useState(false);
   const [selecting, setSelecting] = useState(false);
-  const [keychainDefault, setKeychainDefault] = useState<{
-    x: number;
-    y: number;
-    z: number;
-  } | null>(null);
+  const [places, setPlaces] = useState<{ home?: Position; others: Position[] }>(
+    { others: [] }
+  );
+  const nextPlaceRef = useRef(0);
 
   const keychainRef = useRef(keychain);
-  const lastEditAtRef = useRef(0);
   const onCloseRef = useRef(onClose);
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -149,44 +112,23 @@ function Keychain3dEditorOverlay({
     onChangeRef.current = onChange;
   }, [onChange, onClose]);
 
-  const viewerStatus = useViewerStatus(api);
+  const shown: CS2BaseInventoryItem = {
+    id: forItem.id,
+    keychains: keychain !== undefined ? { 0: keychain } : undefined,
+    nameTag,
+    seed,
+    statTrak,
+    stickers,
+    wear
+  };
+  const showsModel = useShowsModel(shown);
 
   useEffect(() => {
-    if (!viewerStatus.isUnavailable) {
-      return;
+    if (!showsModel) {
+      onChangeRef.current(toStored(keychainRef.current));
+      onCloseRef.current();
     }
-    onChangeRef.current(toStored(keychainRef.current));
-    onCloseRef.current();
-  }, [viewerStatus.isUnavailable]);
-
-  useEffect(() => {
-    if (api === undefined) {
-      return;
-    }
-    const offChange = api.on(
-      "change",
-      ({ item, keychainDefault: incomingDefault }) => {
-        setKeychainDefault(incomingDefault ?? null);
-        if (Date.now() - lastEditAtRef.current < FORM_ECHO_WINDOW_MS) {
-          return;
-        }
-        const incoming = withLocalHighlight(
-          toKeychain(item.keychains ?? {}),
-          keychainRef.current
-        );
-        if (keychainsEqual(keychainRef.current, incoming)) {
-          return;
-        }
-        keychainRef.current = incoming;
-        setKeychain(incoming);
-      }
-    );
-    api
-      .getState()
-      .then((state) => setKeychainDefault(state.keychainDefault ?? null))
-      .catch(() => undefined);
-    return () => offChange();
-  }, [api]);
+  }, [showsModel]);
 
   const keychainPositionBounds = forItem.getKeychainPositionBounds();
 
@@ -215,18 +157,6 @@ function Keychain3dEditorOverlay({
     setKeychain(next);
   }
 
-  function buildItem(next: Keychain | undefined): CS2BaseInventoryItem {
-    return {
-      id: forItem.id,
-      seed,
-      wear,
-      statTrak,
-      nameTag,
-      stickers,
-      keychains: next !== undefined ? { 0: next } : undefined
-    };
-  }
-
   function handleApply() {
     onChangeRef.current(toStored(keychainRef.current));
     onCloseRef.current();
@@ -245,9 +175,7 @@ function Keychain3dEditorOverlay({
           }
         : { id: item.id };
     stageKeychain(next);
-    api?.setItem(buildItem(next));
     setSelected(true);
-    api?.setSelection({ selection: { kind: "keychain", index: 0 } });
   }
 
   const handleSelectRef = useRef(handleSelect);
@@ -262,17 +190,14 @@ function Keychain3dEditorOverlay({
 
   function handleRemove() {
     stageKeychain(undefined);
-    api?.setItem(buildItem(undefined));
     setSelected(false);
   }
 
   function handleToggleSelect() {
     if (selected) {
       setSelected(false);
-      api?.setSelection({ selection: null });
     } else {
       setSelected(true);
-      api?.setSelection({ selection: { kind: "keychain", index: 0 } });
     }
   }
 
@@ -281,10 +206,8 @@ function Keychain3dEditorOverlay({
     if (current === undefined) {
       return;
     }
-    lastEditAtRef.current = Date.now();
     const next = { ...current, ...data };
     stageKeychain(next);
-    api?.setItem(buildItem(next));
   }
 
   // The game reads an unset axis as zero, not as the default the fields display.
@@ -294,15 +217,36 @@ function Keychain3dEditorOverlay({
       return;
     }
     handleEdit({
-      x: current.x ?? keychainDefault?.x,
-      y: current.y ?? keychainDefault?.y,
-      z: current.z ?? keychainDefault?.z,
+      x: current.x ?? places.home?.x,
+      y: current.y ?? places.home?.y,
+      z: current.z ?? places.home?.z,
       [axis]: value
     });
   }
 
-  function handleRerollPosition() {
-    api?.rerollKeychainPosition({ index: 0 });
+  /** Within what the item may have, to the digits it keeps. */
+  function toValidPosition(position: Position): Position {
+    const valid = { ...position };
+    for (const axis of AXES) {
+      const { max = Infinity, min = -Infinity } =
+        keychainPositionBounds?.[axis] ?? {};
+      const steps = position[axis] / CS2_KEYCHAIN_POSITION_FACTOR;
+      valid[axis] = Number(
+        Math.min(
+          max,
+          Math.max(min, Math.round(steps) * CS2_KEYCHAIN_POSITION_FACTOR)
+        ).toFixed(4)
+      );
+    }
+    return valid;
+  }
+
+  function handleNextPosition() {
+    const { others } = places;
+    if (others.length > 0) {
+      handleEdit(toValidPosition(others[nextPlaceRef.current % others.length]));
+      nextPlaceRef.current++;
+    }
   }
 
   function handleResetPosition() {
@@ -316,7 +260,6 @@ function Keychain3dEditorOverlay({
       seed: current.seed
     };
     stageKeychain(next);
-    api?.setItem(buildItem(next));
   }
 
   const item =
@@ -360,7 +303,19 @@ function Keychain3dEditorOverlay({
           warning={translate("ApplyKeychainWarn")}
         />
       }
-      viewerProps={viewerProps}
+      viewer={
+        <ModelViewer
+          className="size-full cursor-grab touch-none active:cursor-grabbing"
+          editing={{
+            onCharmMove: (position) => handleEdit(toValidPosition(position)),
+            onSelect: (picked) => setSelected(picked === "charm")
+          }}
+          item={shown}
+          label={nameItemString(forItem)}
+          onShown={({ charmPlaces }) => setPlaces(charmPlaces)}
+          options={VIEWER_OPTIONS}
+        />
+      }
     >
       <AttachmentSlotsDrawer
         label={translate("EditorKeychains")}
@@ -451,7 +406,7 @@ function Keychain3dEditorOverlay({
               </EditorLabel>
             )}
             {positionAxes.map(({ axis, label, bounds, rule }) => {
-              const axisValue = keychain[axis] ?? keychainDefault?.[axis];
+              const axisValue = keychain[axis] ?? places.home?.[axis];
               if (
                 axisValue === undefined ||
                 bounds?.min === undefined ||
@@ -484,7 +439,7 @@ function Keychain3dEditorOverlay({
               <ButtonWithTooltip
                 tooltip={translate("ApplyKeychainNextPosition")}
                 className="bg-black/10 p-2 text-neutral-300 transition hover:bg-black/30"
-                onClick={handleRerollPosition}
+                onClick={handleNextPosition}
               >
                 <FontAwesomeIcon icon={faShuffle} className="h-4" />
               </ButtonWithTooltip>

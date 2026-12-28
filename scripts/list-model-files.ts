@@ -117,8 +117,16 @@ for (const item of items) {
   }
   for (const names of Object.values(modelMaterials[item.modelPath] ?? {})) {
     for (const name of names) {
-      addMaterial(`materials/${name}.vmat.json`, !isAgent);
+      const path = `materials/${name}.vmat.json`;
+      // An agent's model carries its materials; few have a file as well.
+      if (!isAgent || existsSync(join(output, path))) {
+        addMaterial(path, !isAgent);
+      }
     }
+  }
+  if (["agent", "melee", "weapon"].includes(item.type)) {
+    // Where stickers, charms, name tags and patches go.
+    add(item.modelPath.replace(/\.glb$/, ".json"));
   }
   if (item.type === "pet") {
     addPetMaterials(item.modelPath);

@@ -27,7 +27,7 @@ export function printLabel(
     align: "left" | "right"
   ) => {
     context.save();
-    context.font = `600 ${size}px "Noto Sans", sans-serif`;
+    context.font = `600 ${size}px "Noto Sans Variable", sans-serif`;
     context.fillStyle = color;
     context.textAlign = align;
     context.translate(align === "left" ? 25 : 490, y);

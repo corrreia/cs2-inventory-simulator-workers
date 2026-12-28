@@ -4,25 +4,28 @@
 
 import clsx from "clsx";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import type { EditEvents } from "~/model-viewer/engine/editing";
 import { modelFailures } from "~/model-viewer/failures";
 import type {
   EnvironmentName,
   StageOptions
 } from "~/model-viewer/engine/stage";
+import { itemIcons } from "~/model-viewer/icons.client";
 import type { ModelView, ShownModel } from "~/model-viewer/viewer.client";
 import { type ViewerItemInput, toViewerItem } from "~/viewer";
-import { viewerClientAvailability } from "~/viewer-client-availability";
-import { useViewerIconPausedWhile } from "./hooks/use-viewer-icon";
 
 /**
- * An item in our own 3D viewer. It reports what it can't show to
- * `modelFailures`; the parent, through `useItemViewer`, then shows something
- * else. The options are read once, when it mounts.
+ * An item in 3D. It reports what it can't show to `modelFailures`; the parent,
+ * through `useShowsModel`, then shows its image. The options, and whether it
+ * can be edited, are read once, when it mounts.
  */
 export function ModelViewer({
   attributes,
   className,
+  editing,
   environment = "sky",
+  focusedPatch,
+  highlightedSticker,
   item,
   label,
   mirror = false,
@@ -34,15 +37,19 @@ export function ModelViewer({
   /** A chicken's plumage, by the game's name for each attribute. */
   attributes?: Record<string, number>;
   className?: string;
+  /** What to call when the visitor moves something the weapon wears. */
+  editing?: EditEvents;
   environment?: EnvironmentName;
+  /** The slot an agent is turned to show. */
+  focusedPatch?: number;
+  highlightedSticker?: number;
   item: ViewerItemInput;
   label: string;
   mirror?: boolean;
   onShown?: (model: ShownModel) => void;
-  options?: Pick<
-    StageOptions,
-    "background" | "interactive" | "margin" | "tallMargin"
-  > & { small?: boolean };
+  options?: Pick<StageOptions, "interactive" | "margin" | "tallMargin"> & {
+    small?: boolean;
+  };
   shadows?: boolean;
   style?: CSSProperties;
 }) {
@@ -51,13 +58,15 @@ export function ModelViewer({
   const [isShown, setIsShown] = useState(false);
   const optionsRef = useRef(options);
   const onShownRef = useRef(onShown);
+  const editingRef = useRef(editing);
   const appearance = JSON.stringify([toViewerItem(item), attributes]);
 
   useEffect(() => {
     onShownRef.current = onShown;
-  }, [onShown]);
+    editingRef.current = editing;
+  }, [editing, onShown]);
 
-  useViewerIconPausedWhile(!isShown);
+  useEffect(() => (isShown ? undefined : itemIcons.pause()), [isShown]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -71,13 +80,13 @@ export function ModelViewer({
         try {
           created = new ModelView(host, {
             ...optionsRef.current,
+            getEditEvents:
+              editingRef.current && (() => editingRef.current ?? {}),
             onLost: () => modelFailures.reportUnavailable()
           });
           setView(created);
         } catch (error) {
           console.warn("[ModelViewer]", error);
-          // The original viewer needs WebGL as well: only the image is left.
-          viewerClientAvailability.reportUnsupported(undefined, "webgl");
           modelFailures.reportUnavailable();
         }
       })
@@ -95,6 +104,16 @@ export function ModelViewer({
 
   useEffect(() => view?.setEnvironment(environment), [view, environment]);
   useEffect(() => view?.setFloor(shadows, mirror), [view, shadows, mirror]);
+
+  useEffect(
+    () => view?.highlight(highlightedSticker),
+    [view, highlightedSticker]
+  );
+  useEffect(() => {
+    if (isShown && focusedPatch !== undefined) {
+      void view?.focusPatch(focusedPatch);
+    }
+  }, [view, isShown, focusedPatch]);
 
   useEffect(() => {
     let isCurrent = true;

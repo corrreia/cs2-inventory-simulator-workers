@@ -12,7 +12,7 @@ import {
   getTimestamp
 } from "@ianlucas/cs2-lib";
 import clsx from "clsx";
-import { useViewerIcon } from "~/components/hooks/use-viewer-icon";
+import { useItemIcon } from "~/components/hooks/use-item-icon";
 import { useNameItem } from "~/components/hooks/use-name-item";
 import { getSoundProps } from "~/interface-sounds";
 import { EquippedFlags } from "~/shared/inventory-equipped";
@@ -26,7 +26,6 @@ export function InventoryItemTile({
   clickSound,
   draggable,
   equipped,
-  foreign,
   item,
   onClick,
   preview,
@@ -36,7 +35,6 @@ export function InventoryItemTile({
   clickSound?: SoundName;
   draggable?: boolean;
   equipped?: EquippedFlags;
-  foreign?: boolean;
   item: CS2EconomyItem | CS2InventoryItem;
   onClick?: () => void;
   preview?: boolean;
@@ -45,10 +43,7 @@ export function InventoryItemTile({
 }) {
   const translate = useTranslate();
   const nameItem = useNameItem();
-  const { ref: iconRef, url: iconUrl } = useViewerIcon(item, {
-    enabled: preview === true,
-    foreign
-  });
+  const { ref: iconRef, url: iconUrl } = useItemIcon(item, preview === true);
   const inventoryItem = item instanceof CS2InventoryItem ? item : undefined;
   const [model, name] = nameItem(item, "inventory-name");
   const imageClassName = clsx(
@@ -72,11 +67,8 @@ export function InventoryItemTile({
       className={clsx("group/tile", small ? "w-30" : "w-38.5")}
       {...getSoundProps({ hover: "inventory_item_rollover" })}
     >
-      <div className="group relative bg-linear-to-b from-neutral-600 to-neutral-400 p-px">
-        <div
-          className="bg-linear-to-b from-neutral-500 to-neutral-300 px-1"
-          ref={iconRef}
-        >
+      <div className="group relative bg-white/10 p-px">
+        <div className="bg-black/25 px-1" ref={iconRef}>
           {iconUrl !== undefined ? (
             <img
               alt={item.name}

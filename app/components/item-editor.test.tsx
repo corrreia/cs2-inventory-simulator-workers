@@ -34,6 +34,7 @@ import { ItemEditor, type ItemEditorAttributes } from "./item-editor";
 loadEconomy();
 
 vi.mock("./app-context", () => ({
+  usePreferences: () => ({ prefer2dStickerEditor: false }),
   useTranslate: () => (key: string) => key
 }));
 
@@ -57,11 +58,8 @@ vi.mock("./hooks/use-is-desktop", () => ({
   useIsDesktop: () => true
 }));
 
-vi.mock("./hooks/use-viewer-availability", () => ({
-  useViewerAvailability: () => ({
-    canUse3d: false,
-    isIdSupported: () => false
-  })
+vi.mock("./hooks/use-shows-model", () => ({
+  useShowsModel: () => false
 }));
 
 function completeSouvenirSelection(

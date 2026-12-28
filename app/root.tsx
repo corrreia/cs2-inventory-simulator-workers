@@ -34,19 +34,15 @@ import { LoadoutEditor } from "./components/loadout-editor";
 import { Splash } from "./components/splash";
 import { SyncIndicator } from "./components/sync-indicator";
 import { SyncWarn } from "./components/sync-warn";
-import { ViewerIconHost } from "./components/viewer-icon-host";
 import { installInterfaceSounds } from "./interface-sounds";
-import { getViewerServerStatus } from "./viewer-server-availability.server";
 import {
   ASSETS_BASE_URL,
   CLOUDFLARE_ANALYTICS_TOKEN,
-  SOURCE_COMMIT,
-  VIEWER_ASSETS_BASE_URL,
-  VIEWER_EMBED_URL
+  SOURCE_COMMIT
 } from "./env.server";
 import { middleware } from "./middleware.server";
 import { getClientRules } from "./models/rule";
-import { steamCallbackUrl, viewerKey } from "./models/rule.server";
+import { steamCallbackUrl } from "./models/rule.server";
 import { getUserLoadouts } from "./models/user-loadout.server";
 import { loadOrCreateUserInventory } from "./models/user.server";
 import { getBackground } from "./preferences/background.server";
@@ -57,21 +53,7 @@ import { getSession } from "./session.server";
 import { nonEmptyString } from "./shared/misc";
 import styles from "./tailwind.css?url";
 
-const bodyFontUrl =
-  "https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wdth,wght@0,62.5..100,400..800;1,62.5..100,400..800&display=swap";
-
-const displayFontUrl =
-  "https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;600&display=swap";
-
-// Please consider donating :-(
-const displayFontIAmPayingFor = "https://use.typekit.net/ojo0ltc.css";
-
 export const links: LinksFunction = () => [
-  { rel: "preconnect", href: "https://fonts.googleapis.com" },
-  { rel: "preconnect", href: "https://fonts.gstatic.com" },
-  { rel: "stylesheet", href: bodyFontUrl },
-  { rel: "stylesheet", href: displayFontUrl },
-  { rel: "stylesheet", href: displayFontIAmPayingFor },
   { rel: "stylesheet", href: styles },
   { rel: "manifest", href: "/app.webmanifest" }
 ];
@@ -102,12 +84,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     rules: {
       ...clientRules,
       assetsBaseUrl: nonEmptyString(ASSETS_BASE_URL),
-      viewerEmbedUrl: nonEmptyString(VIEWER_EMBED_URL),
-      viewerAssetsBaseUrl: nonEmptyString(VIEWER_ASSETS_BASE_URL),
-      cloudflareAnalyticsToken: CLOUDFLARE_ANALYTICS_TOKEN,
+      cloudflareAnalyticsToken: nonEmptyString(CLOUDFLARE_ANALYTICS_TOKEN),
       sourceCommit: SOURCE_COMMIT,
-      viewerKey: await viewerKey.get(),
-      viewer: await getViewerServerStatus(clientRules.viewerEnabled),
       meta: { appUrl, appSiteName }
     },
     preferences: {
@@ -188,7 +166,6 @@ export default function App() {
           <Outlet />
           <Footer />
           <SyncIndicator />
-          <ViewerIconHost />
           <ScrollRestoration />
 
           <CloudflareAnalyticsScript

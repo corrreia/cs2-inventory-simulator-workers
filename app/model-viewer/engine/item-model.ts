@@ -140,6 +140,10 @@ async function applyBaseTextures(
 
 type Repaint = (look: Look) => Promise<void>;
 
+/** What of a weapon's is under the pointer, and where it was grabbed. */
+export type Picked =
+  { kind: "charm" } | { grab: THREE.Vector2; index: number; kind: "sticker" };
+
 export class ItemModel {
   petAttributes: PetAttribute[] = [];
   styleCount = 0;
@@ -163,6 +167,8 @@ export class ItemModel {
   private counter: Promise<Counter | undefined> | undefined;
   private readonly cleanups: (() => void)[] = [];
   private repaint: Repaint = async () => {};
+  /** The stickers as asked for, in the order they are drawn. */
+  private worn: Look["stickers"] = [];
   /** Gives a pet the proportions of its seed. */
   private grow: (look: Look, mixer: THREE.AnimationMixer) => void = () => {};
   private queued: Look | undefined;
@@ -236,7 +242,7 @@ export class ItemModel {
       }
     })().finally(() => (this.running = undefined));
     await this.running;
-    this.stage.refresh();
+    await this.stage.compile(this.root);
   }
 
   dispose() {
@@ -322,6 +328,7 @@ export class ItemModel {
         wear: sticker.wear
       };
     });
+    this.worn = stickers;
     const isFirst = this.stickers === undefined;
     this.stickers ??= new StickerSet(
       this.stage.renderer,
@@ -388,6 +395,73 @@ export class ItemModel {
   }
 
   /** Hangs the charm near a point of the weapon; returns where it ended. */
+  /** Outlines one sticker. */
+  highlight(index: number | undefined) {
+    if (this.stickers) {
+      this.stickers.uniforms.uStickerActive.value = index ?? -1;
+      this.stage.refresh();
+    }
+  }
+
+  /** Where the game hangs a charm by default, and everywhere else it could. */
+  get charmPlaces() {
+    const { markup } = this;
+    return {
+      home: markup?.charmHome,
+      others: (markup?.charmSurfaces ?? []).map((corners) =>
+        corners
+          .reduce((sum, corner) => sum.add(corner), new THREE.Vector3())
+          .divideScalar(corners.length)
+      )
+    };
+  }
+
+  pick(raycaster: THREE.Raycaster): Picked | undefined {
+    const surface = this.hit(raycaster);
+    const [charm] = this.charm
+      ? raycaster.intersectObject(this.charm.root, true)
+      : [];
+    if (charm && (!surface || charm.distance < surface.distance)) {
+      return { kind: "charm" };
+    }
+    const index = surface?.uv1 && this.stickers?.at(surface.uv1);
+    const place = index === undefined ? undefined : this.worn[index];
+    return surface?.uv1 && index !== undefined && place
+      ? {
+          grab: surface.uv1.clone().sub(new THREE.Vector2(place.x, place.y)),
+          index,
+          kind: "sticker"
+        }
+      : undefined;
+  }
+
+  dragSticker(
+    raycaster: THREE.Raycaster,
+    { grab }: Extract<Picked, { kind: "sticker" }>
+  ): THREE.Vector2 | undefined {
+    return this.hit(raycaster)?.uv1?.clone().sub(grab);
+  }
+
+  dragCharm(raycaster: THREE.Raycaster): THREE.Vector3 | undefined {
+    const point = this.hit(raycaster)?.point;
+    return point && this.moveCharm(this.space?.worldToLocal(point.clone()));
+  }
+
+  /** Where an agent's patch goes, and which way that faces. */
+  async locatePatch(slot: number) {
+    this.patches ??= Patches.prepare(
+      this.meshes,
+      await loadJson(this.item.modelPath.replace(/\.glb$/, ".json"))
+    );
+    return this.patches?.locate(slot);
+  }
+
+  private hit(raycaster: THREE.Raycaster) {
+    return raycaster
+      .intersectObjects(this.meshes, false)
+      .find(({ object }) => object.visible);
+  }
+
   moveCharm(point?: THREE.Vector3) {
     return (
       this.markup &&

@@ -7,6 +7,7 @@ import { CS2EconomyItem, CS2InventoryItem } from "@ianlucas/cs2-lib";
 import clsx from "clsx";
 import { ComponentProps, useEffect, useState } from "react";
 import { isServerContext } from "~/globals";
+import { replaceMissingImage } from "~/item-images";
 import { noop } from "~/shared/misc";
 import { FillSpinner } from "./fill-spinner";
 
@@ -28,12 +29,13 @@ export function ItemImage({
   wear?: number;
 }) {
   type ??= "default";
-  const url =
+  const url = replaceMissingImage(
     type === "default"
       ? item.getImageUrl(wear)
       : type === "collection"
         ? item.getCollectionImageUrl()
-        : item.getSpecialsImageUrl();
+        : item.getSpecialsImageUrl()
+  );
 
   const [loaded, setLoaded] = useState(
     cached.includes(url) || url.includes("steamcommunity")

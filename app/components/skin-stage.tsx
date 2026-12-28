@@ -20,13 +20,13 @@ import { EditorLabel } from "./editor-label";
 import { EditorRange } from "./editor-range";
 import { EditorStepRangeWithInput } from "./editor-step-range-with-input";
 import { EditorToggle } from "./editor-toggle";
-import { useItemViewer } from "./hooks/use-item-viewer";
+import { useShowsModel } from "./hooks/use-shows-model";
 import { ItemImage } from "./item-image";
 import { ModelViewer } from "./model-viewer";
 import { Segments } from "./segments";
 
 const MAX_KILLS = 999_999;
-const STAGE_OPTIONS = { background: true, margin: 1.25, tallMargin: 1.3 };
+const STAGE_OPTIONS = { margin: 1.25, tallMargin: 1.3 };
 
 const ENVIRONMENTS: [EnvironmentName, SystemTranslationTokens][] = [
   ["sky", "SkinsEnvironmentSky"],
@@ -127,7 +127,7 @@ export function SkinStage({
     style: styleCount > 0 ? petStyle : undefined,
     wear: shownWear
   };
-  const viewer = useItemViewer(shown);
+  const showsModel = useShowsModel(shown);
   const name = [
     version === "statTrak"
       ? translate("EditorStatTrak")
@@ -148,7 +148,7 @@ export function SkinStage({
   return (
     <>
       <div className="relative h-[52dvh] min-w-0 shrink-0 overflow-hidden lg:h-full lg:flex-1 lg:shrink">
-        {viewer === "model" ? (
+        {showsModel ? (
           <ModelViewer
             attributes={attributes}
             className="absolute inset-0 cursor-grab touch-pan-y active:cursor-grabbing"
@@ -317,7 +317,7 @@ export function SkinStage({
             </EditorLabel>
           );
         })}
-        {viewer === "model" && (
+        {showsModel && (
           <>
             <EditorLabel block label={translate("SkinsEnvironment")}>
               <div className="mt-1 flex">

@@ -65,7 +65,6 @@ export function ProfileInventory({
         {(item) => (
           <InventoryItem
             {...item}
-            foreign
             inspectOnly
             onInspectItem={handleInspectItem}
           />

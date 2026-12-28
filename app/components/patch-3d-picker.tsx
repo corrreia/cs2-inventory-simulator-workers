@@ -18,9 +18,9 @@ import { useRules, useTranslate } from "./app-context";
 import { AttachmentSlotsDrawer, attachmentName } from "./attachment-3d-drawer";
 import { ButtonWithTooltip } from "./button-with-tooltip";
 import { useNameItemString } from "./hooks/use-name-item";
-import { useViewer } from "./hooks/use-viewer";
-import { useViewerStatus } from "./hooks/use-viewer-status";
+import { useShowsModel } from "./hooks/use-shows-model";
 import { ItemImage } from "./item-image";
+import { ModelViewer } from "./model-viewer";
 import { ModalButton } from "./modal-button";
 import { PatchSlotGrid } from "./patch-slot-grid";
 import { Presence } from "./presence";
@@ -51,11 +51,9 @@ function Patch3dEditorOverlay({
   const { inventoryItemMaxPatches } = useRules();
 
   const [patches, setPatches] = useState<Patches>(value);
-  const [initialItem] = useState<CS2BaseInventoryItem>(() => ({
-    id: forItem.id,
-    patches: value
-  }));
-  const { api, viewerProps } = useViewer({ item: initialItem });
+  const [focused, setFocused] = useState(initialSlot);
+  const shown: CS2BaseInventoryItem = { id: forItem.id, patches };
+  const showsModel = useShowsModel(shown);
   const [selecting, setSelecting] = useState<number>();
 
   const patchesRef = useRef(patches);
@@ -66,30 +64,18 @@ function Patch3dEditorOverlay({
     onChangeRef.current = onChange;
   }, [onChange, onClose]);
 
-  const viewerStatus = useViewerStatus(api);
-
   useEffect(() => {
-    if (!viewerStatus.isUnavailable) {
-      return;
+    if (!showsModel) {
+      onChangeRef.current(patchesRef.current);
+      onCloseRef.current();
     }
-    onChangeRef.current(patchesRef.current);
-    onCloseRef.current();
-  }, [viewerStatus.isUnavailable]);
-
-  useEffect(() => {
-    if (api === undefined) {
-      return;
-    }
-    // Focus requests sent before the agent model mounts are dropped.
-    return api.once("rendered", () => api.focusPatch({ slot: initialSlot }));
-  }, [api, initialSlot]);
+  }, [showsModel]);
 
   const isCapped = Object.keys(patches).length >= inventoryItemMaxPatches;
 
   function stagePatches(next: Patches) {
     patchesRef.current = next;
     setPatches(next);
-    api?.setItem({ id: forItem.id, patches: next });
   }
 
   function handleApply() {
@@ -122,7 +108,14 @@ function Patch3dEditorOverlay({
           warning={translate("ApplyPatchWarn")}
         />
       }
-      viewerProps={viewerProps}
+      viewer={
+        <ModelViewer
+          className="size-full cursor-grab touch-none active:cursor-grabbing"
+          focusedPatch={focused}
+          item={shown}
+          label={nameItemString(forItem)}
+        />
+      }
     >
       <AttachmentSlotsDrawer
         label={translate("EditorPatches")}
@@ -139,7 +132,7 @@ function Patch3dEditorOverlay({
                 className="group pointer-events-auto flex items-center gap-1 rounded-l p-1 transition hover:bg-neutral-700/80 disabled:cursor-default"
                 disabled={isCapped}
                 onClick={() => setSelecting(slot)}
-                onMouseEnter={() => api?.focusPatch({ slot })}
+                onMouseEnter={() => setFocused(slot)}
               >
                 <span className="flex aspect-256/192 h-12 shrink-0 items-center justify-center border-2 border-transparent bg-neutral-900 text-xs text-neutral-600 group-enabled:group-hover:border-blue-500/50">
                   {isCapped ? (
@@ -155,7 +148,7 @@ function Patch3dEditorOverlay({
             <div
               key={slot}
               className="group pointer-events-auto flex items-center gap-1 rounded-l p-1 pr-2 transition hover:bg-neutral-700/80"
-              onMouseEnter={() => api?.focusPatch({ slot })}
+              onMouseEnter={() => setFocused(slot)}
             >
               <button
                 className="relative aspect-256/192 h-12 shrink-0 overflow-hidden bg-neutral-950/40"
