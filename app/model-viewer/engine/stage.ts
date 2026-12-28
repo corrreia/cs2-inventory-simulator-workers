@@ -135,6 +135,13 @@ export interface View {
   pitch?: number;
 }
 
+/**
+ * How long to keep drawing after a change, in milliseconds. Some graphics
+ * drivers leave the item out until they finish with its new materials, and
+ * nothing tells when that is.
+ */
+const SETTLING_TIME = 2000;
+
 export class Stage {
   readonly renderer = new THREE.WebGLRenderer({
     alpha: true,
@@ -155,9 +162,12 @@ export class Stage {
   private subject: THREE.Object3D | undefined;
   /** Set while the item moves, so its shadows follow. */
   animated = false;
+  /** The item, or only the view, changed since the last frame. */
   private stale = true;
-  /** Something changed since the last frame. */
   private dirty = true;
+  /** Draw until then as well. */
+  private staleUntil = 0;
+  private dirtyUntil = 0;
   private moved = false;
   private view: View | undefined;
   private readonly frames: number[] = [];
@@ -379,6 +389,7 @@ void main() {
   /** Call when the item changed shape or moved. */
   refresh() {
     this.stale = this.dirty = true;
+    this.staleUntil = this.dirtyUntil = performance.now() + SETTLING_TIME;
   }
 
   dispose() {
@@ -433,13 +444,18 @@ void main() {
     if (!this.moved) {
       this.frame();
     }
-    this.dirty = true;
+    this.dirtyUntil = performance.now() + SETTLING_TIME;
     this.render(performance.now());
   }
 
   /** Draws only when something moved or changed. */
   tick(time: number) {
-    if (this.controls.update() || this.dirty || this.animated) {
+    if (
+      this.controls.update() ||
+      this.dirty ||
+      time < this.dirtyUntil ||
+      this.animated
+    ) {
       this.render(time);
     }
   }
@@ -456,7 +472,7 @@ void main() {
       .sub(this.key.target.position)
       .normalize()
       .transformDirection(this.camera.matrixWorldInverse);
-    if (this.stale || this.animated) {
+    if (this.stale || time < this.staleUntil || this.animated) {
       this.stale = false;
       this.renderer.shadowMap.needsUpdate = true;
       if (this.contact.plane.visible) {

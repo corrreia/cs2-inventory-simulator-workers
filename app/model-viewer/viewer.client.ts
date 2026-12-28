@@ -74,6 +74,9 @@ export class ModelView {
         look,
         this.options.small === true && item.type === "agent"
       );
+      // Until its shaders are ready the item would be left out of the frame.
+      const { camera, renderer, scene } = this.stage;
+      await renderer.compileAsync(model.root, camera, scene);
       if (mine !== this.generation) {
         model.dispose();
         return undefined;

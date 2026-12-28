@@ -35,7 +35,8 @@ const CATEGORY_LABELS: Record<Skin["category"], SystemTranslationTokens> = {
 const FIRST_SKIN_ID = 222;
 
 function getItemFromUrl(): number {
-  const id = Number(new URLSearchParams(location.search).get("item"));
+  const item = new URLSearchParams(location.search).get("item");
+  const id = item === null ? FIRST_SKIN_ID : Number(item);
   return CS2Economy.items.has(id) ? id : FIRST_SKIN_ID;
 }
 
