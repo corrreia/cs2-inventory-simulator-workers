@@ -115,7 +115,7 @@ type GetUserEquippedItemsResponse = {
 
 ## Game server key
 
-The endpoints that write take a key: `Authorization: Bearer <key>`. A key with the `game_server` scope can write the skins of any player, so it stays between the game server and the site. The site only stores its SHA-256.
+The endpoints that write take a key: `Authorization: Bearer <key>`. A key with the `game_server` scope can write the skins of any player, so it stays between the game server and the site. The site only stores its SHA-256, so keys saved as plain text by an earlier version stop working: make new ones.
 
 ```sh
 npx tsx scripts/create-api-key.ts game-server.key game-server.sql "my server"

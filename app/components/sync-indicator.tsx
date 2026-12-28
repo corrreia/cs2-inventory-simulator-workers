@@ -46,6 +46,7 @@ export function SyncIndicator() {
   }
 
   useEffect(() => {
+    let isActive = true;
     function handleSyncStart() {
       setOpacity(1);
     }
@@ -92,7 +93,7 @@ export function SyncIndicator() {
         }
         const data = (await response.json()) as ApiActionResyncData;
         // Something changed here meanwhile: that comes first.
-        if (sync.syncedAt === since && !hasPendingSync()) {
+        if (isActive && sync.syncedAt === since && !hasPendingSync()) {
           applyResync(data);
         }
       } catch {
@@ -105,6 +106,7 @@ export function SyncIndicator() {
     sync.addEventListener("syncend", handleSyncEnd);
     sync.addEventListener("syncerror", handleSyncError);
     return () => {
+      isActive = false;
       clearInterval(checkInterval);
       document.removeEventListener("visibilitychange", checkForChanges);
       sync.removeEventListener("syncstart", handleSyncStart);

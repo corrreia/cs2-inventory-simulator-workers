@@ -236,11 +236,15 @@ export function applyGameSkins(
   changes: GameSkinChange[]
 ): UserLoadouts {
   const initial = ensureLoadout(state, inventory);
-  const next = changes.reduce(
-    (current, change) => applyChange(current, inventory, change),
-    initial
-  );
-  for (const uid of getGameItemUids(initial)) {
+  const gameItemUids = getGameItemUids(initial);
+  const next = changes.reduce((current, change) => {
+    const changed = applyChange(current, inventory, change);
+    for (const uid of getGameItemUids(changed)) {
+      gameItemUids.add(uid);
+    }
+    return changed;
+  }, initial);
+  for (const uid of gameItemUids) {
     const item = inventory.getAll().find((current) => current.uid === uid);
     if (
       item !== undefined &&

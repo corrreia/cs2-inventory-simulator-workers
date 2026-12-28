@@ -59,6 +59,12 @@ test("trying skins on leaves only the last one", () => {
   expect(inventory.getAll().map((item) => item.variantIndex)).toEqual([44]);
 });
 
+test("trying skins on in one request leaves only the last one too", () => {
+  const inventory = new CS2Inventory();
+  applyGameSkins(EMPTY, inventory, [ak(282), ak(44)]);
+  expect(inventory.getAll().map((item) => item.variantIndex)).toEqual([44]);
+});
+
 test("one item serves both sides", async () => {
   const inventory = new CS2Inventory();
   const deagle = { ...ak(37), def: 1 };

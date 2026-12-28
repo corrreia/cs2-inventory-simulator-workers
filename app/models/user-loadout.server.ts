@@ -13,6 +13,7 @@ import {
   LoadoutAction,
   UserLoadouts,
   applyLoadoutAction,
+  detachMissingItems,
   detachRemovedItems
 } from "~/shared/user-loadouts";
 
@@ -169,7 +170,8 @@ export function createUserLoadoutsDraft(
     },
 
     async update(change: (state: UserLoadouts) => UserLoadouts) {
-      state = change(await load());
+      // The inventory may have been cleared since they were saved.
+      state = change(detachMissingItems(await load(), inventory));
     },
 
     async detachRemovedItems(force = false) {

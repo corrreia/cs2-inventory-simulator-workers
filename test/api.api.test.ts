@@ -228,6 +228,13 @@ test("a skin picked in the game is saved, also for who never signed in", async (
   );
 });
 
+test("a pick is saved over an item that is no longer in the inventory", async () => {
+  await insertFixture({ scope: "game_server" });
+  await insertLoadout(createTestInventory());
+  expect((await gameRequest(pick, apiKey)).status).toBe(200);
+  expect((await getEquipped()).tWeapons["7"]).toMatchObject({ stattrak: 0 });
+});
+
 test("two servers saving at once lose nothing", async () => {
   await insertFixture({ scope: "game_server" });
   const change = (def: number, paint: number) => ({

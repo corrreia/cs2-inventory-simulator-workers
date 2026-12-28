@@ -84,6 +84,21 @@ test("a change made here meanwhile comes first", async () => {
   expect(sync.syncedAt).toBe(5);
 });
 
+test("an answer that comes after signing out is not used", async () => {
+  let respond!: (response: Response) => void;
+  fetchMock.mockReturnValue(
+    new Promise<Response>((resolve) => {
+      respond = resolve;
+    })
+  );
+  await wait();
+  app.user = undefined;
+  act(() => root.render(<SyncIndicator key="again" />));
+  await act(async () => respond(answer()));
+  expect(fetchMock).toHaveBeenCalledOnce();
+  expect(app.setInventory).not.toHaveBeenCalled();
+});
+
 test("signed out, there is nothing to check", async () => {
   app.user = undefined;
   await wait();
