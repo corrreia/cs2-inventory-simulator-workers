@@ -2,8 +2,10 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { paint, Textures, type PaintResult } from "./paint";
+import { paint, type PaintResult } from "./paint";
 import { readMaterial, runRecipe, type LoadJson } from "./recipe";
+import { Textures } from "./textures";
+import { applyWeaponEffects } from "./weapon-effects";
 
 const SAMPLES: [number, string][] = [
   [222, "AK-47 | Redline (modelo antigo)"],
@@ -98,6 +100,8 @@ const json: LoadJson = async (path) => {
   return response.json();
 };
 
+/** The key light as the camera sees it, for the iridescence. */
+const lightDirection = new THREE.Vector3();
 let current: { dispose(): void } | undefined;
 let mixer: THREE.AnimationMixer | undefined;
 let generation = 0;
@@ -178,6 +182,10 @@ async function applyBaseTextures(meshes: THREE.Mesh[], textures: Textures) {
     material.normalMap = normal;
     material.aoMap = ao;
     material.roughnessMap = material.metalnessMap = surface;
+    if (!surface) {
+      material.needsUpdate = true;
+      continue;
+    }
     // Valve packs R roughness, G metalness; three.js reads G and B.
     material.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader
@@ -220,6 +228,11 @@ async function applyPaint(
     const result = await paint(renderer, textures, recipe, size);
     results.push(result);
     const normalPath = recipe.material.g_tNormal;
+    const aoPath = recipe.material.g_tAmbientOcclusion;
+    const ao =
+      typeof aoPath === "string"
+        ? await textures.load(aoPath, false)
+        : undefined;
     const normal =
       typeof normalPath === "string" && normalPath !== target.g_tNormal
         ? await textures.load(normalPath, false)
@@ -233,8 +246,15 @@ async function applyPaint(
       material.color.set(0xffffff);
       material.roughnessMap = material.metalnessMap = result.surface;
       material.roughness = material.metalness = 1;
-      material.onBeforeCompile = () => {};
-      material.customProgramCacheKey = () => "painted";
+      await applyWeaponEffects(
+        material,
+        recipe.material,
+        textures,
+        lightDirection
+      );
+      if (ao) {
+        material.aoMap = ao;
+      }
       if (normal) {
         material.normalMap = normal;
       }
@@ -395,17 +415,15 @@ async function show(resetWear: boolean) {
     body: item.materialPath ? body : undefined,
     clip: clipName,
     files,
-    missing: painted.flatMap((result) => result.missing),
     size: size.toArray(),
     style: painted.map((result) => result.style).join(", "),
     total
   };
-  Object.assign(window, { report, root, THREE, renderer, scene, camera });
+  Object.assign(window, { report });
   info.textContent = [
     report.style && `Pintura: ${report.style}`,
     report.body && `Malha: ${report.body}`,
     clipName && `Animação: ${clipName}`,
-    report.missing.length > 0 && `Por desenhar: ${report.missing.join(", ")}`,
     `Descarregado: ${(total / 1e6).toFixed(2)} MB em ${files.length} ficheiros`
   ]
     .filter(Boolean)
@@ -454,5 +472,9 @@ renderer.setAnimationLoop(() => {
     mixer?.update(clock.getDelta());
   }
   controls.update();
+  lightDirection
+    .copy(key.position)
+    .normalize()
+    .transformDirection(camera.matrixWorldInverse);
   renderer.render(scene, camera);
 });

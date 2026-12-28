@@ -1,0 +1,243 @@
+// Runs the game's texture compositors (csgo_customweapon, csgo_customglove):
+// the variant a skin needs, converted to WebGL by extrair-shaders, with the
+// parameters its recipe resolved.
+import * as THREE from "three";
+import { evaluate, type Operand } from "./expression";
+import type { Params, Value } from "./recipe";
+import type { Textures } from "./textures";
+
+interface Parameter {
+  type: string;
+  floats: number[] | null;
+  ints: number[] | null;
+  srgb: boolean;
+  expression: string | null;
+}
+interface Variant {
+  fragment: string;
+  parameters: Record<string, Parameter>;
+  vertexParameters: Record<string, Parameter>;
+}
+export interface Shader {
+  features: string[];
+  combos: { name: string; min: number; stride: number }[];
+}
+
+const cache = new Map<string, Promise<unknown>>();
+function load<T>(name: string): Promise<T> {
+  const cached =
+    cache.get(name) ??
+    fetch(`/shaders/${name}.json`).then((response) => {
+      if (!response.ok) {
+        throw new Error(`Falta o shader ${name}: corre extrair-shaders`);
+      }
+      return response.json();
+    });
+  cache.set(name, cached);
+  return cached as Promise<T>;
+}
+
+/** The variant's number: each combo it turns on adds its stride. */
+export function variantId(shader: Shader, params: Params): number {
+  return shader.combos.reduce((id, { name, min, stride }) => {
+    const value = Number(params[name.replace(/^S_/, "F_")] ?? min);
+    return id + (value - min) * stride;
+  }, 0);
+}
+
+const VERTEX = `
+in vec3 position;
+in vec2 uv;
+out vec2 vUv;
+void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+const neutral = new Map<string, THREE.DataTexture>();
+function fallback(rgba: number[]): THREE.DataTexture {
+  const key = rgba.join();
+  const texture =
+    neutral.get(key) ?? new THREE.DataTexture(new Uint8Array(rgba), 1, 1);
+  texture.needsUpdate = !neutral.has(key);
+  neutral.set(key, texture);
+  return texture;
+}
+
+const WRAPPING: Record<number, THREE.Wrapping> = {
+  1: THREE.MirroredRepeatWrapping,
+  2: THREE.ClampToEdgeWrapping,
+  3: THREE.ClampToEdgeWrapping,
+  4: THREE.MirroredRepeatWrapping
+};
+
+const vector = (value: Operand, length: number) => {
+  const values = [value].flat();
+  return Array.from({ length }, (_, i) => values[i] ?? 0);
+};
+
+function uniform(type: string, value: Operand): unknown {
+  const values = vector(value, 4);
+  switch (type) {
+    case "vec2":
+      return new THREE.Vector2(...values.slice(0, 2));
+    case "vec3":
+      return new THREE.Vector3(...values.slice(0, 3));
+    case "vec4":
+      return new THREE.Vector4(...values);
+    default:
+      return values[0];
+  }
+}
+
+export interface Pass {
+  params: Params;
+  /** Uniforms the caller sets itself (which output to write, say). */
+  fixed?: Record<string, number>;
+  /** GLSL run after the game's main, with its result in `result`. */
+  finish: string;
+}
+
+/** What the game's vertex shaders pass on: placed copies of the UVs. */
+export type Inputs = Record<string, [type: string, glsl: string]>;
+
+export async function composite(
+  renderer: THREE.WebGLRenderer,
+  textures: Textures,
+  name: string,
+  inputs: Inputs,
+  { params, fixed = {}, finish }: Pass,
+  size: number
+): Promise<THREE.WebGLRenderTarget> {
+  const shader = await load<Shader>(name);
+  const variant = await load<Variant>(`${name}_${variantId(shader, params)}`);
+  const known = { ...variant.vertexParameters, ...variant.parameters };
+  const raw = (key: string): Operand => {
+    const value: Value | undefined = params[key];
+    if (typeof value === "number" || Array.isArray(value)) {
+      return value;
+    }
+    const { floats, ints, type } = known[key] ?? {};
+    const values = (/Int|Bool/.test(type ?? "") ? ints : floats) ?? [0];
+    const length = Number(/\d$/.exec(type ?? "")?.[0] ?? 1);
+    return length === 1 ? values[0] : values.slice(0, length);
+  };
+  const feature = (index: number) =>
+    Number(params[shader.features[index]] ?? 0);
+  const resolve = (key: string) => {
+    const expression = known[key]?.expression;
+    return expression ? evaluate(expression, raw, feature) : raw(key);
+  };
+
+  const uniforms: Record<string, THREE.IUniform> = {};
+  const placements = Object.keys(variant.vertexParameters).filter((key) =>
+    /Xform\d$|^g_b/.test(key)
+  );
+  for (const key of placements) {
+    uniforms[key] = {
+      value: uniform(key.startsWith("g_b") ? "int" : "vec4", resolve(key))
+    };
+  }
+  const declared = [
+    ...variant.fragment.matchAll(/^uniform (?:highp )?(\w+) (\w+);$/gm)
+  ];
+  await Promise.all(
+    declared.map(async ([, type, key]) => {
+      if (type !== "sampler2D") {
+        uniforms[key] = { value: uniform(type, fixed[key] ?? resolve(key)) };
+        return;
+      }
+      const path = params[key];
+      // The compositors only use this one's alpha, and only when negative.
+      const unused = key === "g_tGlitterNormal";
+      if (typeof path !== "string" || path === "" || unused) {
+        const mask = /Mask|Overlay|PaintMetalness|Glitter/.test(key);
+        uniforms[key] = {
+          value: fallback(
+            /Normal/.test(key) && !unused
+              ? [128, 128, 255, 255]
+              : mask
+                ? [0, 0, 0, 0]
+                : [255, 255, 255, 255]
+          )
+        };
+        return;
+      }
+      const texture = await textures.load(path, known[key]?.srgb ?? false);
+      if (key === "g_tPattern") {
+        const wrap = (axis: string) =>
+          WRAPPING[Number(params[`g_nPatternTexture${axis}Sampling`] ?? 0)] ??
+          THREE.RepeatWrapping;
+        texture.wrapS = wrap("Horizontal");
+        texture.wrapT = wrap("Vertical");
+        texture.needsUpdate = true;
+      } else if (/ColorRamp/.test(key)) {
+        texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+        texture.needsUpdate = true;
+      }
+      uniforms[key] = { value: texture };
+    })
+  );
+
+  const fragment = variant.fragment
+    .replace(/^in \w+ (input_\d+);$/gm, (_, input: string) => {
+      const [type] = inputs[input] ?? [];
+      if (!type) {
+        throw new Error(`${name}: entrada ${input} desconhecida`);
+      }
+      return `${type} ${input};`;
+    })
+    .replace(/^layout\(location = \d+\) out vec4 output_0;$/m, "vec4 output_0;")
+    .replace("void main()", "void gameMain()");
+  const used = Object.entries(inputs).filter(([input]) =>
+    fragment.includes(input)
+  );
+  const material = new THREE.RawShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    fragmentShader: `precision highp float;
+precision highp int;
+#define saturate(x) clamp(x, 0.0, 1.0)
+in vec2 vUv;
+layout(location = 0) out vec4 result;
+${placements.map((key) => `uniform ${key.startsWith("g_b") ? "int" : "vec4"} ${key}_v;`).join("\n")}
+vec2 place(vec4 x, vec4 y) { return vec2(dot(vUv, x.xy) + x.w, dot(vUv, y.xy) + y.w); }
+${fragment}
+float toGamma(float x) { return x <= 0.0031308 ? x * 12.92 : 1.055 * pow(x, 1.0 / 2.4) - 0.055; }
+void main() {
+${used.map(([input, [, glsl]]) => `  ${input} = ${glsl};`).join("\n")}
+  gameMain();
+  result = output_0;
+  // The game writes to 8 bits; half floats would keep a NaN and spread it.
+  result = clamp(mix(result, vec4(0.0), vec4(greaterThan(floatBitsToUint(result) & uvec4(0x7fffffffu), uvec4(0x7f800000u)))), 0.0, 1.0);
+${finish}
+}`,
+    glslVersion: THREE.GLSL3,
+    uniforms: Object.fromEntries(
+      Object.entries(uniforms).flatMap(([key, value]) =>
+        placements.includes(key)
+          ? [
+              [key, value],
+              [`${key}_v`, value]
+            ]
+          : [[key, value]]
+      )
+    ),
+    vertexShader: VERTEX
+  });
+  const target = new THREE.WebGLRenderTarget(size, size, {
+    depthBuffer: false,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    type: THREE.HalfFloatType,
+    wrapS: THREE.RepeatWrapping,
+    wrapT: THREE.RepeatWrapping
+  });
+  target.texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  quad.frustumCulled = false;
+  const previous = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  renderer.render(quad, new THREE.Camera());
+  renderer.setRenderTarget(previous);
+  quad.geometry.dispose();
+  material.dispose();
+  return target;
+}

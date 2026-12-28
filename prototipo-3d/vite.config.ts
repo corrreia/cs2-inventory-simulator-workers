@@ -9,6 +9,8 @@ const LIB = resolve(
   process.env.CS2_LIB_DIR ?? join(homedir(), "Projects/cs2-lib")
 );
 const ASSETS = join(LIB, "scripts/workdir/output");
+// Written by extrair-shaders from the local CS2 installation.
+const SHADERS = join(import.meta.dirname, "gerado");
 const TYPES: Record<string, string> = {
   ".exr": "application/octet-stream",
   ".glb": "model/gltf-binary",
@@ -43,24 +45,27 @@ function gameFiles(): Plugin {
           })
         );
       });
-      server.middlewares.use("/game", (request, response) => {
-        const path = decodeURIComponent((request.url ?? "").split("?")[0]);
-        const file = resolve(join(ASSETS, path));
-        try {
-          if (!file.startsWith(ASSETS + sep) || !statSync(file).isFile()) {
-            throw new Error("not found");
+      const serve = (route: string, folder: string) =>
+        server.middlewares.use(route, (request, response) => {
+          const path = decodeURIComponent((request.url ?? "").split("?")[0]);
+          const file = resolve(join(folder, path));
+          try {
+            if (!file.startsWith(folder + sep) || !statSync(file).isFile()) {
+              throw new Error("not found");
+            }
+            response.setHeader(
+              "content-type",
+              TYPES[extname(file)] ?? "application/octet-stream"
+            );
+            response.setHeader("content-length", statSync(file).size);
+            createReadStream(file).pipe(response);
+          } catch {
+            response.statusCode = 404;
+            response.end();
           }
-          response.setHeader(
-            "content-type",
-            TYPES[extname(file)] ?? "application/octet-stream"
-          );
-          response.setHeader("content-length", statSync(file).size);
-          createReadStream(file).pipe(response);
-        } catch {
-          response.statusCode = 404;
-          response.end();
-        }
-      });
+        });
+      serve("/game", ASSETS);
+      serve("/shaders", SHADERS);
     }
   };
 }

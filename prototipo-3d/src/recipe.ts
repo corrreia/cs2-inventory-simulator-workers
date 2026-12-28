@@ -10,6 +10,8 @@ type Raw = Record<string, any>;
 export interface Recipe {
   color: Params;
   metalness: Params;
+  /** Every texture the recipe generates, by the parameter it fills. */
+  textures: Record<string, Params>;
   /** What the recipe sets on the final material (g_tNormal, pearlescence...). */
   material: Params;
 }
@@ -110,6 +112,15 @@ export async function runRecipe(
                   ? readMaterial(await loadJson(attribute))
                   : {}
             });
+          } else if (kind === "VARIABLE_FROM_TARGET_ATTR") {
+            const attribute: string = input.m_strAttrNameForVar;
+            containers.set(alias, {
+              bounds: {},
+              params:
+                target[attribute] === undefined
+                  ? {}
+                  : { [attribute]: target[attribute] }
+            });
           } else if (kind.startsWith("TARGET")) {
             containers.set(alias, { bounds: {}, params: { ...target } });
           } else {
@@ -130,6 +141,8 @@ export async function runRecipe(
   await collect(path);
   get("econ_instance").params.g_flWearAmount = options.wear;
   get("econ_instance").params.g_nRandomSeed = options.seed;
+  // The second glove rolls from the next seed.
+  get("econ_instance").params.g_nRandomSeedAlt = options.seed + 1;
 
   const passes = (mutator: Raw) =>
     (mutator.m_vecConditions ?? []).every((condition: Raw) => {
@@ -170,7 +183,12 @@ export async function runRecipe(
     }
   };
 
-  const recipe: Recipe = { color: {}, material: {}, metalness: {} };
+  const recipe: Recipe = {
+    color: {},
+    material: {},
+    metalness: {},
+    textures: {}
+  };
   const run = (list: Raw[], output: Params) => {
     for (const mutator of list) {
       if (!passes(mutator)) {
@@ -205,6 +223,7 @@ export async function runRecipe(
             ?.params
         };
         run(mutator.m_vecTexGenInstructions ?? [], pass);
+        recipe.textures[mutator.m_strGenerateTexture_TargetParam] = pass;
         if (mutator.m_strGenerateTexture_TargetParam === "g_tColor") {
           recipe.color = pass;
         } else {
