@@ -25,8 +25,12 @@ function gameFiles(): Plugin {
     configureServer(server) {
       const read = (path: string) =>
         JSON.parse(readFileSync(join(LIB, path), "utf8"));
-      const items: { id: number; parentId?: number; modelPath?: string }[] =
-        read("scripts/data/items.json");
+      const items: {
+        id: number;
+        parentId?: number;
+        modelPath?: string;
+        team?: number;
+      }[] = read("scripts/data/items.json");
       const byId = new Map(items.map((item) => [item.id, item]));
       const modelMaterials = read("scripts/data/model-materials.json");
       const catalog = JSON.stringify(buildCatalog(LIB));
@@ -46,6 +50,7 @@ function gameFiles(): Plugin {
         response.end(
           JSON.stringify({
             ...item,
+            isTerrorist: item?.team === 0,
             modelPath,
             meshMaterials: modelMaterials[modelPath ?? ""]
           })

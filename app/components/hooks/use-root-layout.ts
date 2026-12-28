@@ -19,13 +19,14 @@ export function useRootLayout(): {
   )?.user;
   // Profiles render the owner's background and inventory instead.
   const isProfile = profile !== undefined;
-  const isInventory = useMatches().some(({ id }) =>
-    INVENTORY_ROUTES.includes(id)
-  );
+  const matches = useMatches();
+  const isInventory = matches.some(({ id }) => INVENTORY_ROUTES.includes(id));
+  const isSkins = matches.some(({ id }) => id === "routes/skins._index");
 
   return {
     background: !isProfile,
-    page: isProfile ? undefined : isInventory ? "inventory" : "loadout",
+    page:
+      isProfile || isSkins ? undefined : isInventory ? "inventory" : "loadout",
     profile
   };
 }

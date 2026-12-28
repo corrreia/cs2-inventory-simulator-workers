@@ -3,6 +3,7 @@
 // parameters its recipe resolved.
 import * as THREE from "three";
 import { evaluate, type Operand } from "./expression";
+import { fetchJson, files } from "./files";
 import type { Params, Value } from "./recipe";
 import type { Textures } from "./textures";
 
@@ -27,11 +28,9 @@ const cache = new Map<string, Promise<unknown>>();
 function load<T>(name: string): Promise<T> {
   const cached =
     cache.get(name) ??
-    fetch(`/shaders/${name}.json`).then((response) => {
-      if (!response.ok) {
-        throw new Error(`Falta o shader ${name}: corre extrair-shaders`);
-      }
-      return response.json();
+    fetchJson(`${files.shaders}/${name}.json`).catch((error) => {
+      cache.delete(name);
+      throw error;
     });
   cache.set(name, cached);
   return cached as Promise<T>;
@@ -60,6 +59,16 @@ function fallback(rgba: number[]): THREE.DataTexture {
   texture.needsUpdate = !neutral.has(key);
   neutral.set(key, texture);
   return texture;
+}
+
+/** Frees what every item shares; whatever is used again is uploaded again. */
+export function releaseShared() {
+  for (const material of materials.values()) {
+    material.dispose();
+    // They would otherwise keep the last item's textures in memory.
+    material.uniforms = {};
+  }
+  neutral.forEach((texture) => texture.dispose());
 }
 
 const WRAPPING: Record<number, THREE.Wrapping> = {
@@ -293,7 +302,7 @@ vec4 ${prefix}_grad(float layer, vec2 uv, vec2 dx, vec2 dy) { return textureGrad
     .replace(/^in \w+ (input_\d+);$/gm, (_, input: string) => {
       const [type] = inputs[input] ?? [];
       if (!type) {
-        throw new Error(`${name}: entrada ${input} desconhecida`);
+        throw new Error(`${name}: unknown input ${input}`);
       }
       return `${type} ${input};`;
     })

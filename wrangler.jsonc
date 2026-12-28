@@ -27,6 +27,14 @@
       "migrations_dir": "./drizzle/migrations"
     }
   ],
+  // Read only by the /models route. Locally the bucket starts empty and the site
+  // keeps to the other viewer; "remote": true reads the real one.
+  "r2_buckets": [
+    {
+      "binding": "MODELS",
+      "bucket_name": "cs2-inventory-models"
+    }
+  ],
   "ratelimits": [
     {
       "name": "STATTRAK_RATE_LIMITER",

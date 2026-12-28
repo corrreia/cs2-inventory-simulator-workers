@@ -15,14 +15,24 @@ export function ViewerOverlay({
   header,
   overlayClassName,
   viewerClassName,
+  viewer,
   viewerProps
 }: {
   children?: ReactNode;
   header: ReactNode;
   overlayClassName?: string;
   viewerClassName?: string;
-  viewerProps: Omit<ComponentProps<typeof Viewer>, "className" | "style">;
-}) {
+} & (
+  | {
+      /** Shown instead of the original project's viewer. */
+      viewer: ReactNode;
+      viewerProps?: undefined;
+    }
+  | {
+      viewer?: undefined;
+      viewerProps: Omit<ComponentProps<typeof Viewer>, "className" | "style">;
+    }
+)) {
   const transition = useOverlayTransition();
   useLockScroll();
   return createPortal(
@@ -34,13 +44,17 @@ export function ViewerOverlay({
       )}
       {...transition.rootProps}
     >
-      <Viewer
-        {...viewerProps}
-        className={clsx("size-full border-0 bg-transparent", viewerClassName)}
-        // An iframe whose color-scheme differs from its document gets an opaque
-        // backdrop; reset it so the viewer shows through.
-        style={{ colorScheme: "normal" }}
-      />
+      {viewerProps === undefined ? (
+        viewer
+      ) : (
+        <Viewer
+          {...viewerProps}
+          className={clsx("size-full border-0 bg-transparent", viewerClassName)}
+          // An iframe whose color-scheme differs from its document gets an opaque
+          // backdrop; reset it so the viewer shows through.
+          style={{ colorScheme: "normal" }}
+        />
+      )}
       <div className="pointer-events-none absolute top-0 left-0 w-full pt-8 text-center">
         {header}
       </div>

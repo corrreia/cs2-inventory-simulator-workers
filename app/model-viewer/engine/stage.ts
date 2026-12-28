@@ -2,10 +2,10 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
+import { releaseShared } from "./composite";
 import { ContactShadow } from "./contact-shadow";
 
 interface Environment {
-  name: string;
   /** Page background, top and bottom. */
   background: [string, string];
   intensity: number;
@@ -63,8 +63,8 @@ const sceneOf = (...objects: THREE.Object3D[]) =>
   new THREE.Scene().add(...objects);
 
 // All drawn here by code: no photographs, so nothing to license.
-export const ENVIRONMENTS: Record<string, Environment> = {
-  ceu: {
+export const ENVIRONMENTS = {
+  sky: {
     background: ["#505050", "#a0a0a0"],
     blur: 0.02,
     build: () =>
@@ -76,10 +76,9 @@ export const ENVIRONMENTS: Record<string, Environment> = {
       ),
     intensity: 1.15,
     key: { color: 0xfff6e8, intensity: 1.3, position: [3, 3, 3] },
-    name: "Céu encoberto",
     shadow: 0.55
   },
-  estudio: {
+  studio: {
     background: ["#17191d", "#3a3e46"],
     blur: 0,
     build: () =>
@@ -94,10 +93,9 @@ export const ENVIRONMENTS: Record<string, Environment> = {
       ),
     intensity: 1.05,
     key: { color: 0xffffff, intensity: 1.6, position: [3, 4, 2] },
-    name: "Estúdio",
     shadow: 0.8
   },
-  poente: {
+  sunset: {
     background: ["#3c3550", "#d08a5c"],
     blur: 0,
     build: () =>
@@ -110,19 +108,38 @@ export const ENVIRONMENTS: Record<string, Environment> = {
       ),
     intensity: 1.1,
     key: { color: 0xffb27a, intensity: 2.6, position: [4, 1.4, 2.5] },
-    name: "Pôr do sol",
     shadow: 0.6
   }
-};
+} satisfies Record<string, Environment>;
 
 export type EnvironmentName = keyof typeof ENVIRONMENTS;
+
+export interface StageOptions {
+  /** Paint the environment's background; otherwise the page shows through. */
+  background?: boolean;
+  environment?: EnvironmentName;
+  /** Turn and zoom with the pointer. */
+  interactive?: boolean;
+  /** Room around the item: 1 touches the edges. Tall items can have more. */
+  margin?: number;
+  tallMargin?: number;
+  /** A floor that reflects the item. */
+  mirror?: boolean;
+  shadows?: boolean;
+}
+
+export interface View {
+  /** Items that lie along Z are seen from the side. */
+  side: boolean;
+  yaw: number;
+  pitch?: number;
+}
 
 export class Stage {
   readonly renderer = new THREE.WebGLRenderer({
     alpha: true,
     antialias: true,
-    powerPreference: "high-performance",
-    preserveDrawingBuffer: true
+    powerPreference: "high-performance"
   });
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(25, 1, 0.01, 500);
@@ -131,7 +148,7 @@ export class Stage {
   readonly lightDirection = new THREE.Vector3();
   private readonly key = new THREE.DirectionalLight();
   private readonly contact: ContactShadow;
-  private readonly mirror: Reflector;
+  private mirror: Reflector | undefined;
   private readonly maps = new Map<string, THREE.Texture>();
   private readonly pmrem: THREE.PMREMGenerator;
   private readonly bounds = new THREE.Box3();
@@ -139,25 +156,44 @@ export class Stage {
   /** Set while the item moves, so its shadows follow. */
   animated = false;
   private stale = true;
+  /** Something changed since the last frame. */
+  private dirty = true;
+  private moved = false;
+  private view: View | undefined;
   private readonly frames: number[] = [];
+  private readonly observer = new ResizeObserver(() => this.resize());
 
-  constructor(private readonly host: HTMLElement) {
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly options: StageOptions = {}
+  ) {
     const { renderer, scene, key } = this;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
-    host.append(renderer.domElement);
+    host.appendChild(renderer.domElement);
     this.controls = new OrbitControls(this.camera, renderer.domElement);
     this.controls.enableDamping = true;
+    this.controls.enabled = options.interactive ?? true;
+    this.controls.addEventListener("start", () => (this.moved = true));
     this.pmrem = new THREE.PMREMGenerator(renderer);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     key.shadow.radius = 3;
     scene.add(key, key.target);
     this.contact = new ContactShadow();
-    this.mirror = new Reflector(new THREE.PlaneGeometry(1, 1), {
+    scene.add(this.contact.plane);
+    this.setEnvironment(options.environment ?? "sky");
+    this.setFloor(options.shadows ?? true, options.mirror ?? false);
+    this.observer.observe(host);
+    this.resize();
+  }
+
+  /** Made when first asked for: it draws the whole scene once more. */
+  private createMirror() {
+    const mirror = new Reflector(new THREE.PlaneGeometry(1, 1), {
       multisample: 4,
       shader: {
         fragmentShader: `uniform sampler2D tDiffuse;
@@ -193,14 +229,12 @@ void main() {
       textureHeight: 1024,
       textureWidth: 1024
     });
-    (this.mirror.material as THREE.Material).transparent = true;
-    (this.mirror.material as THREE.Material).depthWrite = false;
-    this.mirror.rotation.x = -Math.PI / 2;
-    this.mirror.renderOrder = -2;
-    scene.add(this.mirror, this.contact.plane);
-    this.setEnvironment("ceu");
-    new ResizeObserver(() => this.resize()).observe(host);
-    this.resize();
+    (mirror.material as THREE.Material).transparent = true;
+    (mirror.material as THREE.Material).depthWrite = false;
+    mirror.rotation.x = -Math.PI / 2;
+    mirror.renderOrder = -2;
+    this.scene.add(mirror);
+    return mirror;
   }
 
   get anisotropy() {
@@ -214,8 +248,8 @@ void main() {
     return frames.length > 1 ? ((frames.length - 1) * 1000) / span : 0;
   }
 
-  setEnvironment(name: string) {
-    const environment = ENVIRONMENTS[name] ?? ENVIRONMENTS.ceu;
+  setEnvironment(name: EnvironmentName) {
+    const environment: Environment = ENVIRONMENTS[name];
     const map =
       this.maps.get(name) ??
       this.pmrem.fromScene(environment.build(), environment.blur, 0.1, 50, {
@@ -228,25 +262,32 @@ void main() {
     this.key.intensity = environment.key.intensity;
     this.key.position.set(...environment.key.position).normalize();
     this.contact.opacity = environment.shadow;
-    const [top, bottom] = environment.background;
-    this.host.style.background = `linear-gradient(${top}, ${bottom})`;
+    if (this.options.background) {
+      const [top, bottom] = environment.background;
+      this.host.style.background = `linear-gradient(${top}, ${bottom})`;
+    }
     this.placeLight();
   }
 
   setFloor(shadows: boolean, mirror: boolean) {
     this.contact.plane.visible = shadows;
     this.key.castShadow = shadows;
-    this.mirror.visible = mirror;
-    this.stale = true;
+    if (mirror && this.mirror === undefined) {
+      this.mirror = this.createMirror();
+      this.placeFloor();
+    }
+    if (this.mirror !== undefined) {
+      this.mirror.visible = mirror;
+    }
+    this.refresh();
   }
 
-  /** Shows an object and frames it; `side` items lie along Z. */
-  show(
-    object: THREE.Object3D,
-    view: { side: boolean; yaw: number; pitch?: number }
-  ) {
+  /** Shows an object and frames it. */
+  show(object: THREE.Object3D, view: View) {
     this.clear();
     this.subject = object;
+    this.view = view;
+    this.moved = false;
     this.scene.add(object);
     object.updateMatrixWorld(true);
     const box = this.bounds.makeEmpty();
@@ -266,12 +307,26 @@ void main() {
         box.expandByPoint(point.applyMatrix4(child.matrixWorld));
       }
     });
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
+    this.frame();
+    this.placeFloor();
+    this.placeLight();
+  }
+
+  private frame() {
+    const { bounds, options, view } = this;
+    if (view === undefined || bounds.isEmpty()) {
+      return;
+    }
+    const center = bounds.getCenter(new THREE.Vector3());
+    const size = bounds.getSize(new THREE.Vector3());
     const [width, depth] = view.side ? [size.z, size.x] : [size.x, size.z];
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const margin = options.margin ?? 1.2;
     const distance =
-      Math.max(size.y / 2 / tan, width / 2 / tan / this.camera.aspect) * 1.2 +
+      Math.max(
+        (size.y / 2 / tan) * (options.tallMargin ?? margin),
+        (width / 2 / tan / this.camera.aspect) * margin
+      ) +
       depth / 2;
     const pitch = THREE.MathUtils.degToRad(view.pitch ?? 0);
     const angle =
@@ -292,15 +347,23 @@ void main() {
     this.controls.minDistance = distance * 0.15;
     this.controls.maxDistance = distance * 3;
     this.controls.update();
+  }
+
+  private placeFloor() {
+    const { bounds, view } = this;
+    if (view === undefined || bounds.isEmpty()) {
+      return;
+    }
+    const center = bounds.getCenter(new THREE.Vector3());
+    const size = bounds.getSize(new THREE.Vector3());
+    const width = view.side ? size.z : size.x;
     // Things that stand touch the floor; weapons and gloves float above it.
     const gap = view.side || size.y < 0.6 * width ? size.y * 0.18 : 0;
-    const floor = box.min.y - gap;
+    const floor = bounds.min.y - gap;
     const reach = Math.max(size.x, size.z, size.y * 0.6);
     this.contact.place(center, floor, reach, size.y);
-    this.mirror.position.set(center.x, floor - reach * 0.001, center.z);
-    this.mirror.scale.setScalar(reach * 3);
-    this.placeLight();
-    return size;
+    this.mirror?.position.set(center.x, floor - reach * 0.001, center.z);
+    this.mirror?.scale.setScalar(reach * 3);
   }
 
   clear() {
@@ -312,12 +375,29 @@ void main() {
 
   /** Call when the item changed shape or moved. */
   refresh() {
-    this.stale = true;
+    this.stale = this.dirty = true;
+  }
+
+  dispose() {
+    this.clear();
+    this.observer.disconnect();
+    this.controls.dispose();
+    this.contact.dispose();
+    this.mirror?.geometry.dispose();
+    this.mirror?.dispose();
+    this.key.dispose();
+    this.maps.forEach((map) => map.dispose());
+    this.pmrem.dispose();
+    releaseShared();
+    this.renderer.dispose();
+    // Browsers only allow a few contexts, and free them when they please.
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
   }
 
   /** The shadow map covers just the item, so its texels stay small. */
   private placeLight() {
-    this.stale = true;
+    this.refresh();
     if (this.bounds.isEmpty()) {
       return;
     }
@@ -346,9 +426,23 @@ void main() {
     this.renderer.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    // Keep the item framed until the visitor chooses their own view.
+    if (!this.moved) {
+      this.frame();
+    }
+    this.dirty = true;
+    this.render(performance.now());
+  }
+
+  /** Draws only when something moved or changed. */
+  tick(time: number) {
+    if (this.controls.update() || this.dirty || this.animated) {
+      this.render(time);
+    }
   }
 
   render(time: number) {
+    this.dirty = false;
     this.frames.push(time);
     while (time - this.frames[0] > 2000) {
       this.frames.shift();
@@ -363,10 +457,15 @@ void main() {
       this.stale = false;
       this.renderer.shadowMap.needsUpdate = true;
       if (this.contact.plane.visible) {
-        const { visible } = this.mirror;
-        this.mirror.visible = false;
+        const { mirror } = this;
+        const visible = mirror?.visible ?? false;
+        if (mirror) {
+          mirror.visible = false;
+        }
         this.contact.render(this.renderer, this.scene);
-        this.mirror.visible = visible;
+        if (mirror) {
+          mirror.visible = visible;
+        }
       }
     }
     this.renderer.render(this.scene, this.camera);

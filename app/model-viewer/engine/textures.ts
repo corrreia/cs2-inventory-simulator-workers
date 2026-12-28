@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
+import { files } from "./files";
 
 export class Textures {
   private readonly cache = new Map<string, Promise<THREE.Texture>>();
@@ -14,7 +15,7 @@ export class Textures {
   ) {}
 
   url(path: string): string {
-    return `/game${this.small ? path.replace("/textures/", "/textures/512/") : path}`;
+    return `${files.game}${this.small ? path.replace("/textures/", "/textures/512/") : path}`;
   }
 
   load(path: string, srgb: boolean): Promise<THREE.Texture> {

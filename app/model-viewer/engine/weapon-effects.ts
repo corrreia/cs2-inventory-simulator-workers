@@ -1,7 +1,7 @@
 // The angle-dependent effects of the game's weapon shader (csgo_weapon):
 // pearlescence, glitter and iridescence, gated by the composite's mask.
 // Adapted from ChainSkins/cs2-3d-viewer (src/lib/materials/weapon.ts), MIT
-// License, Copyright (c) 2026 ChainSkins. See ../ORIGEM-DAS-FORMULAS.md.
+// License, Copyright (c) 2026 ChainSkins. See ORIGEM-DAS-FORMULAS.md and LICENSE-cs2-3d-viewer.txt.
 import * as THREE from "three";
 import type { Params } from "./recipe";
 import type { Textures } from "./textures";

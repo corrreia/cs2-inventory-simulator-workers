@@ -1,12 +1,31 @@
 // The StatTrak counter, on the spot each weapon's model reserves for it.
 import * as THREE from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import type { Raw } from "./recipe";
+import { fetchJson, files } from "./files";
 
 export const MAX_COUNT = 999999;
 const DIGITS = 6;
 /** The atlas has 16 cells a row: an unlit zero, then 0 to 9. */
 const CELL = 1 / 16;
+
+interface Mount {
+  bone: string;
+  offset: number[];
+  rotation: number[];
+}
+type Mounts = Record<string, { legacy?: Mount; stattrak?: Mount }>;
+
+let mounts: Promise<Mounts> | undefined;
+
+function loadMounts() {
+  mounts ??= fetchJson(`${files.shaders}/stattrak/mounts.json`).catch(
+    (error) => {
+      mounts = undefined;
+      throw error;
+    }
+  );
+  return mounts;
+}
 
 export class Counter {
   private constructor(
@@ -20,19 +39,19 @@ export class Counter {
   static async attach(
     gltf: GLTFLoader,
     root: THREE.Object3D,
-    data: Raw,
+    modelPath: string,
     isKnife: boolean,
     isLegacy: boolean
   ): Promise<Counter | undefined> {
-    const spot =
-      (isLegacy ? data.attachments?.stattrak_legacy : undefined) ??
-      data.attachments?.stattrak;
+    const name = modelPath.replace(/^.*\/|\.glb$/g, "");
+    const mount = (await loadMounts())[name];
+    const spot = (isLegacy ? mount?.legacy : undefined) ?? mount?.stattrak;
     const bone = spot && root.getObjectByName(spot.bone);
     if (!bone) {
       return undefined;
     }
     const file = await gltf.loadAsync(
-      `/shaders/stattrak/stattrak_module${isKnife ? "_knife" : ""}.glb`
+      `${files.shaders}/stattrak/stattrak_module${isKnife ? "_knife" : ""}.glb`
     );
     const holder = new THREE.Group();
     holder.position.fromArray(spot.offset);

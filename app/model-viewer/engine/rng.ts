@@ -1,5 +1,5 @@
 // Adapted from ChainSkins/cs2-3d-viewer (src/lib/data/rng.ts), MIT License,
-// Copyright (c) 2026 ChainSkins. See ../LICENSE-cs2-3d-viewer.txt.
+// Copyright (c) 2026 ChainSkins. See LICENSE-cs2-3d-viewer.txt.
 
 export type RandomFloat = (low: number, high: number) => number;
 

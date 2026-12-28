@@ -1,8 +1,24 @@
 import { Browser } from "./browser";
 import { loadCatalog, phasesOf, type CatalogItem } from "./catalog";
-import { ItemModel, type Item, type Look } from "./item-model";
-import { ENVIRONMENTS, Stage } from "./stage";
-import { MAX_COUNT } from "./stattrak";
+import { files } from "../../app/model-viewer/engine/files";
+import {
+  ItemModel,
+  type Item,
+  type Look
+} from "../../app/model-viewer/engine/item-model";
+import {
+  Stage,
+  type EnvironmentName
+} from "../../app/model-viewer/engine/stage";
+import { MAX_COUNT } from "../../app/model-viewer/engine/stattrak";
+
+files.game = "/game";
+files.shaders = "/shaders";
+const ENVIRONMENTS: [EnvironmentName, string][] = [
+  ["sky", "Céu encoberto"],
+  ["studio", "Estúdio"],
+  ["sunset", "Pôr do sol"]
+];
 
 const query = new URLSearchParams(location.search);
 const element = <T extends HTMLElement>(id: string) =>
@@ -17,7 +33,7 @@ const WEARS: [number, string][] = [
 const MAX_SEED = 1000;
 
 document.body.classList.toggle("bare", query.has("bare"));
-const stage = new Stage(element("stage"));
+const stage = new Stage(element("stage"), { background: true });
 const title = element("title");
 const status = element("status");
 const variations = element("variations");
@@ -226,7 +242,7 @@ function drawVariations() {
       )
     );
   }
-  for (const { name, label, steps } of model.petAttributes) {
+  for (const { name, trait: label = name, steps } of model.petAttributes) {
     const value = (look.attributes[name] ??= 0.5);
     nodes.push(
       slider(
@@ -358,7 +374,7 @@ const choose = (id: number, keepLook = false) => {
 };
 
 // Environment and floor, whatever the item.
-const environment = query.get("env") ?? "ceu";
+const environment = (query.get("env") ?? "sky") as EnvironmentName;
 const shadows = element<HTMLInputElement>("shadows");
 const mirror = element<HTMLInputElement>("mirror");
 if (query.has("mirror")) {
@@ -372,14 +388,8 @@ shadows.onchange = mirror.onchange = setFloor;
 setFloor();
 stage.setEnvironment(environment);
 element("environments").append(
-  choices(
-    "Ambiente",
-    Object.entries(ENVIRONMENTS).map(([key, { name }]): [string, string] => [
-      key,
-      name
-    ]),
-    environment,
-    (name) => stage.setEnvironment(name)
+  choices("Ambiente", ENVIRONMENTS, environment, (name) =>
+    stage.setEnvironment(name)
   )
 );
 small.onchange = () => current && choose(current.id, true);

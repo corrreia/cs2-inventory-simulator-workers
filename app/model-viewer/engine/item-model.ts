@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { fetchJson, files } from "./files";
 import { paintGlove, type GloveResult } from "./glove";
 import { paint, STYLES, type PaintResult } from "./paint";
 import { petAttributes, petMaterial, type PetAttribute } from "./pet";
@@ -29,14 +30,14 @@ const POSES = {
 export interface Item {
   id: number;
   type: string;
-  team?: number;
+  isTerrorist?: boolean;
   modelPath: string;
   materialPath?: string;
   isLegacyModel?: boolean;
   meshMaterials?: Record<string, string[]>;
 }
 
-/** Everything the panel can change. */
+/** Everything about an item that changes without loading another model. */
 export interface Look {
   wear: number;
   seed: number;
@@ -52,11 +53,9 @@ const cache = new Map<string, Promise<Raw>>();
 export const loadJson: LoadJson = (path) => {
   const cached =
     cache.get(path) ??
-    fetch(`/game${path}`).then((response) => {
-      if (!response.ok) {
-        throw new Error(`${path}: ${response.status}`);
-      }
-      return response.json();
+    fetchJson(`${files.game}${path}`).catch((error) => {
+      cache.delete(path);
+      throw error;
     });
   cache.set(path, cached);
   return cached;
@@ -140,7 +139,7 @@ export class ItemModel {
       small && isAgent
         ? item.modelPath.replace("/models/", "/models/512/")
         : item.modelPath;
-    const file = await gltf.loadAsync(`/game${path}`);
+    const file = await gltf.loadAsync(`${files.game}${path}`);
     const model = new ItemModel(item, file.scene, stage, textures);
     try {
       const meshes = model.pickMeshes();
@@ -201,15 +200,12 @@ export class ItemModel {
   private async count({ kills }: Look) {
     const { item, root } = this;
     if (kills !== undefined) {
-      this.counter ??= loadJson(item.modelPath.replace(/\.glb$/, ".json")).then(
-        (data) =>
-          Counter.attach(
-            gltf,
-            root,
-            data,
-            item.type === "melee",
-            this.bodyGroup === "body_legacy"
-          )
+      this.counter ??= Counter.attach(
+        gltf,
+        root,
+        item.modelPath,
+        item.type === "melee",
+        this.bodyGroup === "body_legacy"
       );
     }
     const counter = await this.counter;
@@ -370,7 +366,7 @@ export class ItemModel {
         results.set(mesh, result);
         mesh.material = result.material;
       }
-      this.paintStyle = "luvas";
+      this.paintStyle = "gloves";
     };
   }
 
@@ -421,7 +417,7 @@ export class ItemModel {
     } else if (item.type === "agent" || item.type === "pet") {
       const pose =
         item.type === "agent"
-          ? item.team === 0
+          ? item.isTerrorist
             ? POSES.agentT
             : POSES.agentCt
           : /egg/.test(item.modelPath)

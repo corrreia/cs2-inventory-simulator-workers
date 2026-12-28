@@ -13,14 +13,14 @@ export interface PaintResult {
 }
 
 export const STYLES = [
-  "cor sólida",
-  "hidrográfica",
-  "spray",
-  "anodizada",
-  "anodizada multicor",
-  "anodizada aerógrafo",
-  "pintura personalizada",
-  "pátina",
+  "solid color",
+  "hydrographic",
+  "spray paint",
+  "anodized",
+  "anodized multicolored",
+  "anodized airbrushed",
+  "custom paint job",
+  "patina",
   "gunsmith"
 ];
 

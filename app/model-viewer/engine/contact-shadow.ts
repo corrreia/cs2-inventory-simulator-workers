@@ -82,6 +82,15 @@ export class ContactShadow {
     camera.updateProjectionMatrix();
   }
 
+  dispose() {
+    this.targets.forEach((target) => target.dispose());
+    this.blurs.forEach((material) => material.dispose());
+    this.depth.dispose();
+    this.quad.geometry.dispose();
+    this.plane.geometry.dispose();
+    this.plane.material.dispose();
+  }
+
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
     const { environment, overrideMaterial } = scene;
     const target = renderer.getRenderTarget();

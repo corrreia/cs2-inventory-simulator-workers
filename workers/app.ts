@@ -8,6 +8,7 @@ import { createRequestHandler } from "react-router";
 import { loadItemTranslationMap } from "../app/item-translation.server";
 import { runWithRequestContext } from "../app/request-context.server";
 import { setupTranslation } from "../app/translation.server";
+import { MODELS_PREFIX, serveModel } from "./models";
 
 const requestHandler = createRequestHandler(
   () => import("virtual:react-router/server-build"),
@@ -31,7 +32,11 @@ function initialize() {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env, ctx) {
+    // Before loading the economy, which these files don't need.
+    if (new URL(request.url).pathname.startsWith(MODELS_PREFIX)) {
+      return serveModel(request, env, ctx);
+    }
     return runWithRequestContext(async () => {
       await initialize();
       return requestHandler(request);

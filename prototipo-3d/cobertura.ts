@@ -4,13 +4,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { variantId, type Shader } from "./src/composite";
+import { variantId, type Shader } from "../app/model-viewer/engine/composite";
 import {
   readMaterial,
   runRecipe,
   type LoadJson,
   type Params
-} from "./src/recipe";
+} from "../app/model-viewer/engine/recipe";
 
 const lib = process.env.CS2_LIB_DIR ?? join(homedir(), "Projects/cs2-lib");
 const generated = join(import.meta.dirname, "gerado");

@@ -8,6 +8,7 @@ import {
   faBarsStaggered,
   faBoxesStacked,
   faCog,
+  faCube,
   faHammer,
   faPersonRifle,
   faRightFromBracket,
@@ -103,6 +104,14 @@ export function Header({
                 to="/inventory"
                 icon={faBoxesStacked}
                 label={translate("HeaderInventoryLabel")}
+                onClick={closeMenu}
+                tabSound="tab_mainmenu_inventory"
+              />
+              <HeaderLink
+                className="max-w-30"
+                to="/skins"
+                icon={faCube}
+                label={translate("HeaderSkinsLabel")}
                 onClick={closeMenu}
                 tabSound="tab_mainmenu_inventory"
               />

@@ -6,27 +6,43 @@ import { evaluate, type Operand } from "./expression";
 import type { Params, Raw } from "./recipe";
 import type { Textures } from "./textures";
 
+export type PetTrait =
+  | "featherHue"
+  | "featherSaturation"
+  | "featherContrast"
+  | "featherPattern"
+  | "hue"
+  | "saturation"
+  | "brightness"
+  | "contrast"
+  | "iridescence"
+  | "speckles"
+  | "speckleSize"
+  | "speckleX"
+  | "speckleY";
+
 export interface PetAttribute {
   name: string;
-  label: string;
+  /** Undefined for an attribute this code doesn't know. */
+  trait?: PetTrait;
   /** How many distinct values it has, when it only picks one of several. */
   steps?: number;
 }
 
-const LABELS: [RegExp, string][] = [
-  [/DetailHue$/, "Tom das penas"],
-  [/DetailSaturation$/, "Saturação das penas"],
-  [/DetailContrast$/, "Contraste das penas"],
-  [/UVOffset$/, "Desenho das penas"],
-  [/hue$/i, "Tom"],
-  [/saturation$/i, "Saturação"],
-  [/brightness$/i, "Claridade"],
-  [/contrast$/i, "Contraste"],
-  [/Iridescence$/, "Iridescência"],
-  [/speckle$/, "Pintas"],
-  [/detail_scale$/, "Tamanho das pintas"],
-  [/ushift$/, "Posição das pintas (X)"],
-  [/vshift$/, "Posição das pintas (Y)"]
+const TRAITS: [RegExp, PetTrait][] = [
+  [/DetailHue$/, "featherHue"],
+  [/DetailSaturation$/, "featherSaturation"],
+  [/DetailContrast$/, "featherContrast"],
+  [/UVOffset$/, "featherPattern"],
+  [/hue$/i, "hue"],
+  [/saturation$/i, "saturation"],
+  [/brightness$/i, "brightness"],
+  [/contrast$/i, "contrast"],
+  [/Iridescence$/, "iridescence"],
+  [/speckle$/, "speckles"],
+  [/detail_scale$/, "speckleSize"],
+  [/ushift$/, "speckleX"],
+  [/vshift$/, "speckleY"]
 ];
 
 const dynamicParams = (raw: Raw): Record<string, string> =>
@@ -53,19 +69,18 @@ export function petAttributes(materials: Raw[]): PetAttribute[] {
   }
   return [...names]
     .map((name) => {
-      const label = LABELS.find(([pattern]) => pattern.test(name))?.[1];
       const columns = sources
         .find((source) => source.includes(name) && /v0\*8|v0\*4/.test(source))
         ?.includes("v0*8")
         ? 8
         : 4;
       return {
-        label: label ?? name,
         name,
-        steps: /UVOffset$/.test(name) ? columns : undefined
+        steps: /UVOffset$/.test(name) ? columns : undefined,
+        trait: TRAITS.find(([pattern]) => pattern.test(name))?.[1]
       };
     })
-    .sort((a, b) => a.label.localeCompare(b.label, "pt"));
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const FUNCTIONS = `
