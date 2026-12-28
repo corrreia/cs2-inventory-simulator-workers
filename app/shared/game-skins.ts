@@ -61,13 +61,14 @@ export interface GameSkinChange {
   team: LoadoutTeam;
 }
 
-function findEconomyItem({ def, place }: GameSkinChange, paint: number) {
+// For the default look any finish of the weapon does: it only says which slot.
+function findEconomyItem({ def, place, skin }: GameSkinChange) {
   return ensure(
     CS2Economy.itemsAsArray.find(
       (item) =>
         item.type === PLACE_TYPES[place] &&
         item.definitionIndex === def &&
-        (item.variantIndex ?? 0) === paint
+        (skin === null || (item.variantIndex ?? 0) === skin.paint)
     )
   );
 }
@@ -153,7 +154,7 @@ function applyChange(
 ): UserLoadouts {
   const { skin, team } = change;
   const active = getActiveLoadout(state);
-  const item = findEconomyItem(change, skin?.paint ?? 0);
+  const item = findEconomyItem(change);
   assert(isUsableByTeam(item, team));
   const slot =
     active !== undefined

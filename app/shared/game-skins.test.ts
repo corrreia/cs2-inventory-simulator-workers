@@ -108,15 +108,18 @@ test("the default look comes back", async () => {
   const inventory = new CS2Inventory();
   let state = applyGameSkins(EMPTY, inventory, [
     ak(282),
-    { def: 507, place: "knife", skin: { paint: 38 }, team: CS2Team.T }
+    { def: 507, place: "knife", skin: { paint: 38 }, team: CS2Team.T },
+    { def: 5030, place: "gloves", skin: { paint: 10037 }, team: CS2Team.T }
   ]);
   state = applyGameSkins(state, inventory, [
     { ...ak(0), skin: null },
-    { def: 507, place: "knife", skin: null, team: CS2Team.T }
+    { def: 507, place: "knife", skin: null, team: CS2Team.T },
+    { def: 5030, place: "gloves", skin: null, team: CS2Team.T }
   ]);
   const game = await equipped(inventory, state);
   expect(game.tWeapons).toEqual({});
   expect(game.knives).toEqual({});
+  expect(game.gloves).toEqual({});
   expect(inventory.size()).toBe(0);
 });
 
