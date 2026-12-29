@@ -77,7 +77,7 @@ export function InspectItemHeader({
               icon !== undefined ? "text-left" : "text-center"
             )}
           >
-            <div className="font-display text-2xl/tight  font-medium text-white/90 sm:text-[36px]">
+            <div className="font-display text-2xl/tight font-medium text-white/90 sm:text-[36px]">
               {title ?? nameItemString(item)}
             </div>
             {subtitle !== undefined && (

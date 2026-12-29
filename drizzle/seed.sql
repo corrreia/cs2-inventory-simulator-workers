@@ -71,8 +71,6 @@ INSERT INTO "Rule" ("name", "type", "value") VALUES ('editAllowKeychainY', 'bool
 INSERT INTO "Rule" ("name", "type", "value") VALUES ('editAllowKeychainZ', 'boolean', 'true') ON CONFLICT ("name") DO NOTHING;
 INSERT INTO "Rule" ("name", "type", "value") VALUES ('appHideLogo', 'boolean', 'false') ON CONFLICT ("name") DO NOTHING;
 INSERT INTO "Rule" ("name", "type", "value") VALUES ('appHideAuth', 'boolean', 'false') ON CONFLICT ("name") DO NOTHING;
-INSERT INTO "Rule" ("name", "type", "value") VALUES ('viewerEnabled', 'boolean', 'true') ON CONFLICT ("name") DO NOTHING;
-INSERT INTO "Rule" ("name", "type", "value") VALUES ('viewerAttachmentsOnly', 'boolean', 'false') ON CONFLICT ("name") DO NOTHING;
 INSERT INTO "Rule" ("name", "type", "value") VALUES ('csFloatUrl', 'string', '') ON CONFLICT ("name") DO NOTHING;
 INSERT INTO "Rule" ("name", "type", "value") VALUES ('csFloatHeaders', 'string-array', '') ON CONFLICT ("name") DO NOTHING;
 INSERT INTO "Rule" ("name", "type", "value") VALUES ('craftAllowImportInspectLink', 'boolean', 'true') ON CONFLICT ("name") DO NOTHING;

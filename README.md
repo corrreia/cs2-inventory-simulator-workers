@@ -4,7 +4,7 @@ A site where players choose the skins they use on a [csrs](https://github.com/co
 
 ## Based on CS2 Inventory Simulator
 
-This project is based on [**CS2 Inventory Simulator**](https://github.com/ianlucas/cs2-inventory-simulator) by [Ian Lucas](https://github.com/ianlucas), under the [MIT License](License.txt). The interface, the item catalog ([cs2-lib](https://github.com/ianlucas/cs2-lib)) and most of the code come from it, and the item images are still served by the original project. If you want the complete simulator, with case opening and everything else, use [inventory.cstrike.app](https://inventory.cstrike.app/).
+This project is based on [**CS2 Inventory Simulator**](https://github.com/ianlucas/cs2-inventory-simulator) by [Ian Lucas](https://github.com/ianlucas), under the [MIT License](License.txt). The interface, the item catalog ([cs2-lib](https://github.com/ianlucas/cs2-lib)) and most of the code come from it. If you want the complete simulator, with case opening and everything else, use [inventory.cstrike.app](https://inventory.cstrike.app/).
 
 What is different here:
 
@@ -28,7 +28,8 @@ Signing in with Steam is what lets the server know your loadout.
 
 - **Models and textures** belong to Valve. They were extracted from Counter-Strike 2 and are kept in a private bucket that the site reads from; none are in this repository.
 - **Painting formulas** follow the game's own shaders, with the help of [ChainSkins/cs2-3d-viewer](https://github.com/ChainSkins/cs2-3d-viewer) ([MIT](app/model-viewer/engine/LICENSE-cs2-3d-viewer.txt)). [What came from where](app/model-viewer/engine/ORIGEM-DAS-FORMULAS.md) (in Portuguese).
-- **Still in the original project's viewer:** items with stickers, charms, patches or a name tag, a chicken's pattern and growth stages, and the editor's previews. It also takes over when one of our models can't be loaded.
+- **Without WebGL** the items show as still pictures.
+- **Fonts:** [Noto Sans](https://fonts.google.com/noto/specimen/Noto+Sans) and [Exo 2](https://fonts.google.com/specimen/Exo+2), under the SIL Open Font License, served by the site itself.
 - **Approximations:** the lighting is ours and not a map's, and agents stand still.
 
 ## Running it
@@ -42,10 +43,11 @@ npm run db:seed:local
 npm run dev
 ```
 
-The local bucket starts empty, so the original project's viewer is used until you [add the models](docs/self-hosting.md#3d-models).
+The local bucket starts empty, so item pictures and 3D models are missing until you [extract and upload them](docs/extracting-models.md), or point the local site at your bucket.
 
 ## Documentation
 
 - [Hosting it on Cloudflare](docs/self-hosting.md)
+- [Extracting the 3D models](docs/extracting-models.md)
 - [Rules](docs/rules.md)
 - [API](docs/api.md)

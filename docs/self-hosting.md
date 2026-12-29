@@ -43,15 +43,7 @@ Local D1 data is stored under `.wrangler/` and is not committed.
 
 ## 3D models
 
-The 3D viewer reads Valve's models and textures through `/models/*`, a read-only route over the R2 bucket bound as `MODELS` (`cs2-inventory-models`). The bucket stays private: it needs no public URL. This repository has none of those files, and the site works without them, using the original project's viewer.
-
-To fill a bucket, extract the files from your own copy of the game:
-
-1. Create it with `npx wrangler r2 bucket create cs2-inventory-models`.
-2. Run the extraction scripts of [cs2-lib](https://github.com/ianlucas/cs2-lib) and upload the `animations`, `materials`, `models` and `textures` folders of its output under the same names. Agents in the loadout use smaller copies, in `models/512`.
-3. Produce the painting code and the StatTrak counter as described in [`prototipo-3d/README.md`](../prototipo-3d/README.md) (in Portuguese), and upload them to `shaders/v1`.
-
-Files are cached for a year, so give changed ones a new name. To read the real bucket during local development, add `"remote": true` to the binding.
+The 3D viewer and the item pictures come through `/models/*`, a read-only route over the R2 bucket bound as `MODELS` (`cs2-inventory-models`). The bucket stays private: it needs no public URL. This repository has none of those files, so create the bucket with `npx wrangler r2 bucket create cs2-inventory-models` and fill it as described in [Extracting the 3D models](./extracting-models.md).
 
 ## Cloudflare setup and deployment
 
