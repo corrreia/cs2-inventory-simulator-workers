@@ -7,6 +7,7 @@
 // bucket is left alone, and one that differs stops the upload before it starts.
 // Usage: CLOUDFLARE_ACCOUNT_ID=<account> MODELS_BUCKET=<bucket> \
 //   npx tsx scripts/upload-model-files.ts files.tsv [--dry-run] [--max-gb=6]
+import type { R2Bucket } from "@cloudflare/workers-types";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
