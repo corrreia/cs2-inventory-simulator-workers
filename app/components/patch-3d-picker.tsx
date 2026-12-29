@@ -173,7 +173,7 @@ function Patch3dEditorOverlay({
       </AttachmentSlotsDrawer>
       <div className="pointer-events-none absolute bottom-8 left-0 w-full">
         <UseItemFooter
-          className="w-200"
+          className="w-[calc(100%-2rem)] max-w-200"
           right={
             <>
               <ModalButton

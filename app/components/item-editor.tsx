@@ -750,7 +750,7 @@ export function ItemEditor({
   return (
     <div
       className={clsx(
-        "m-auto mt-4 text-sm select-none",
+        "m-auto mt-4 max-w-full text-sm select-none",
         isTwoColumn ? "w-160" : "w-105",
         className
       )}
