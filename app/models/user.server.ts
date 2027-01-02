@@ -28,6 +28,10 @@ import {
   createUserLoadoutsDraft
 } from "./user-loadout.server";
 
+// Until they sign in, which brings their own.
+const DEFAULT_STEAM_AVATAR =
+  "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_medium.jpg";
+
 export async function getUserInventoryOptions(userId: string) {
   return {
     maxItems: await inventoryMaxItems.for(userId).get(),
@@ -88,6 +92,14 @@ export async function upsertUser(user: {
     })
     .returning({ id: users.id });
   return result.id;
+}
+
+/** Someone who plays on a game server but may never have signed in here. */
+export async function ensureGameUser(userId: string, name: string) {
+  await db
+    .insert(users)
+    .values({ avatar: DEFAULT_STEAM_AVATAR, id: userId, name })
+    .onConflictDoNothing();
 }
 
 export async function findUniqueUser(userId: string) {

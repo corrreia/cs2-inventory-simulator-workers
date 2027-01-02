@@ -9,7 +9,9 @@ import { api, parseJsonBody } from "~/api.server";
 import { middleware } from "~/middleware.server";
 import {
   API_SCOPE,
+  GAME_SERVER_SCOPE,
   STATTRAK_INCREMENT_SCOPE,
+  getRequestApiKey,
   isApiKeyValid
 } from "~/models/api-credential.server";
 import { consumeStatTrakRateLimit } from "~/models/rate-limit.server";
@@ -18,6 +20,7 @@ import { getActiveUserLoadout } from "~/models/user-loadout.server";
 import { existsUser, manipulateUserInventory } from "~/models/user.server";
 import {
   badRequest,
+  conflict,
   methodNotAllowed,
   noContent,
   tooManyRequests,
@@ -30,13 +33,21 @@ import {
 import { nonNegativeInt } from "~/shared/shapes";
 import type { Route } from "./+types/api.increment-item-stattrak._index";
 
+const MAX_AMOUNT = 1000;
+
 export const action = api(async ({ request }: Route.ActionArgs) => {
   await middleware(request);
   if (request.method !== "POST") {
     throw methodNotAllowed;
   }
-  const { apiKey, userId, targetUid } = z
+  const {
+    amount,
+    apiKey = getRequestApiKey(request),
+    userId,
+    targetUid
+  } = z
     .object({
+      amount: z.number().int().min(1).max(MAX_AMOUNT).default(1),
       apiKey: z.string().optional(),
       userId: z.string(),
       targetUid: nonNegativeInt
@@ -44,11 +55,18 @@ export const action = api(async ({ request }: Route.ActionArgs) => {
     .parse(await parseJsonBody(request));
 
   if (apiKey !== undefined) {
-    if (!(await isApiKeyValid(apiKey, [API_SCOPE, STATTRAK_INCREMENT_SCOPE]))) {
+    if (
+      !(await isApiKeyValid(apiKey, [
+        API_SCOPE,
+        GAME_SERVER_SCOPE,
+        STATTRAK_INCREMENT_SCOPE
+      ]))
+    ) {
       throw unauthorized;
     }
   } else {
-    if (!(await apiPublicStatTrakIncrement.for(userId).get())) {
+    // Without a key, kills only count one at a time.
+    if (amount > 1 || !(await apiPublicStatTrakIncrement.for(userId).get())) {
       throw unauthorized;
     }
     if (!(await consumeStatTrakRateLimit(`stattrak:${userId}:${targetUid}`))) {
@@ -69,12 +87,15 @@ export const action = api(async ({ request }: Route.ActionArgs) => {
           await getActiveUserLoadout(userId, inventory)
         );
         assert(isEquippedForAny(equipped.get(targetUid) ?? {}));
-        inventory.incrementItemStatTrak(targetUid);
+        for (let count = 0; count < amount; count++) {
+          inventory.incrementItemStatTrak(targetUid);
+        }
       }
     });
     return noContent;
-  } catch {
-    return badRequest;
+  } catch (error) {
+    // A conflict is worth another try, unlike the rest.
+    return error === conflict ? conflict : badRequest;
   }
 });
 

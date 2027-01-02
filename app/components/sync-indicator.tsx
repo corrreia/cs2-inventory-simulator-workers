@@ -18,16 +18,24 @@ import {
   useAppContext,
   useInventory,
   useRules,
-  useTranslate
+  useTranslate,
+  useUser
 } from "./app-context";
 import { FillSpinner } from "./fill-spinner";
 import { Modal, ModalHeader } from "./modal";
 import { ModalButton } from "./modal-button";
 
+const CHECK_INTERVAL_MS = 20_000;
+
+function hasPendingSync() {
+  return sync.isSyncing || sync.queue.length > 0;
+}
+
 export function SyncIndicator() {
   const translate = useTranslate();
   const { inventoryMaxItems, inventoryStorageUnitMaxItems } = useRules();
   const [, setInventory] = useInventory();
+  const isSignedIn = useUser() !== undefined;
   const { setLoadouts } = useAppContext();
   const [opacity, setOpacity] = useState(0);
   const [showSyncErrorModal, setShowSyncErrorModal] = useState(false);
@@ -38,6 +46,7 @@ export function SyncIndicator() {
   }
 
   useEffect(() => {
+    let isActive = true;
     function handleSyncStart() {
       setOpacity(1);
     }
@@ -47,9 +56,18 @@ export function SyncIndicator() {
     async function handleSyncError() {
       setDisableContinueButton(true);
       setShowSyncErrorModal(true);
-      const { syncedAt, inventory, loadouts } = await retryOnNetworkError(() =>
-        getJson<ApiActionResyncData>(ApiActionResyncUrl)
+      applyResync(
+        await retryOnNetworkError(() =>
+          getJson<ApiActionResyncData>(ApiActionResyncUrl)
+        )
       );
+      setDisableContinueButton(false);
+    }
+    function applyResync({
+      syncedAt,
+      inventory,
+      loadouts
+    }: ApiActionResyncData) {
       const resyncedInventory = loadOrCreateInventory(inventory, {
         maxItems: inventoryMaxItems,
         storageUnitMaxItems: inventoryStorageUnitMaxItems
@@ -57,17 +75,45 @@ export function SyncIndicator() {
       setInventory(resyncedInventory);
       setLoadouts(detachMissingItems(loadouts, resyncedInventory));
       sync.syncedAt = syncedAt;
-      setDisableContinueButton(false);
     }
+    // Skins picked in the game show here without reloading the page.
+    async function checkForChanges() {
+      const since = sync.syncedAt;
+      if (
+        !isSignedIn ||
+        document.visibilityState !== "visible" ||
+        hasPendingSync()
+      ) {
+        return;
+      }
+      try {
+        const response = await fetch(`${ApiActionResyncUrl}?since=${since}`);
+        if (response.status !== 200 || response.redirected) {
+          return;
+        }
+        const data = (await response.json()) as ApiActionResyncData;
+        // Something changed here meanwhile: that comes first.
+        if (isActive && sync.syncedAt === since && !hasPendingSync()) {
+          applyResync(data);
+        }
+      } catch {
+        // The next check tries again.
+      }
+    }
+    const checkInterval = setInterval(checkForChanges, CHECK_INTERVAL_MS);
+    document.addEventListener("visibilitychange", checkForChanges);
     sync.addEventListener("syncstart", handleSyncStart);
     sync.addEventListener("syncend", handleSyncEnd);
     sync.addEventListener("syncerror", handleSyncError);
     return () => {
+      isActive = false;
+      clearInterval(checkInterval);
+      document.removeEventListener("visibilitychange", checkForChanges);
       sync.removeEventListener("syncstart", handleSyncStart);
       sync.removeEventListener("syncend", handleSyncEnd);
       sync.removeEventListener("syncerror", handleSyncError);
     };
-  }, []);
+  }, [isSignedIn]);
 
   return (
     <ClientOnly
