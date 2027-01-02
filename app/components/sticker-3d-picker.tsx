@@ -144,7 +144,8 @@ function Sticker3dEditorOverlay({
 
   function handleTurn(index: number, degrees: number) {
     const turned = (stickersRef.current[index]?.rotation ?? 0) + degrees;
-    const rotation = ((turned % 360) + 360) % 360;
+    // cs2-lib only takes rotations between -180 and 180.
+    const rotation = ((((turned + 180) % 360) + 360) % 360) - 180;
     stageStickers(
       stickersRef.current.map((sticker, i) =>
         i === index ? { ...sticker, rotation: rotation || undefined } : sticker
