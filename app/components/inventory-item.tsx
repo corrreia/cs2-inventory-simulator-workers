@@ -42,7 +42,6 @@ export function InventoryItem({
   disableHover,
   draggable,
   equipped,
-  foreign,
   inspectOnly,
   item,
   onClick,
@@ -61,7 +60,6 @@ export function InventoryItem({
   disableHover?: boolean;
   draggable?: boolean;
   /** Not from the user's inventory, e.g. on someone's profile. */
-  foreign?: boolean;
   /** Only offers the inspect actions. */
   inspectOnly?: boolean;
   onClick?: (uid: number) => void;
@@ -214,7 +212,6 @@ export function InventoryItem({
           clickSound={clickSound}
           draggable={draggable}
           equipped={equipped}
-          foreign={foreign}
           item={item}
           preview
           selected={selected}

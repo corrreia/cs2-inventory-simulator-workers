@@ -55,7 +55,7 @@ export function Modal({
           >
             <div
               className={clsx(
-                "m-auto rounded-sm border border-white/30 bg-neutral-900/98 text-white shadow-lg drop-shadow-lg lg:backdrop-blur-xs",
+                "m-auto max-w-full rounded-sm border border-white/30 bg-neutral-900/98 text-white shadow-lg drop-shadow-lg lg:backdrop-blur-xs",
                 className
               )}
             >

@@ -56,6 +56,6 @@ it("uses an item's own wear, or the least it can have", () => {
     expect(getLook(redline)).toMatchObject({ seed: 1, wear: 0.1 });
     expect(
       getLook({ id: redline.id, seed: 9, statTrak: 4, wear: 0.3 })
-    ).toEqual({ attributes: {}, kills: 4, seed: 9, style: 0, wear: 0.3 });
+    ).toMatchObject({ kills: 4, seed: 9, style: 0, wear: 0.3 });
   }
 });

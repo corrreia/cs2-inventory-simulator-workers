@@ -3,8 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { CS2Economy, CS2_ITEMS } from "@ianlucas/cs2-lib";
 import { createRequestHandler } from "react-router";
+import { loadEconomy } from "../app/item-images";
 import { loadItemTranslationMap } from "../app/item-translation.server";
 import { runWithRequestContext } from "../app/request-context.server";
 import { setupTranslation } from "../app/translation.server";
@@ -19,10 +19,7 @@ let initialization: Promise<void> | undefined;
 
 function initialize() {
   initialization ??= (async () => {
-    CS2Economy.load({
-      items: CS2_ITEMS,
-      language: await loadItemTranslationMap("english")
-    });
+    loadEconomy(await loadItemTranslationMap("english"));
     setupTranslation();
   })().catch((error) => {
     initialization = undefined;

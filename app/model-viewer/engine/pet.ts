@@ -45,7 +45,7 @@ const TRAITS: [RegExp, PetTrait][] = [
   [/vshift$/, "speckleY"]
 ];
 
-const dynamicParams = (raw: Raw): Record<string, string> =>
+export const dynamicParams = (raw: Raw): Record<string, string> =>
   Object.fromEntries(
     (raw.m_dynamicParams ?? []).map(
       (entry: { m_name: string; m_value: string }) => [
@@ -83,21 +83,26 @@ export function petAttributes(materials: Raw[]): PetAttribute[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const FUNCTIONS = `
-uniform sampler2D uDetail, uTintMask, uGloss, uThickness;
-uniform vec4 uAdjust, uDetailAdjust, uDetailPlace, uIridescence;
-uniform float uDetailBlend;
-uniform vec3 uSheen;
-const vec3 LUMA = vec3(0.2125, 0.7154, 0.0721);
+/** Colour adjustments shared by every material of the game that has them. */
+export const ADJUSTED = `
+const vec3 ADJUST_LUMA = vec3(0.2125, 0.7154, 0.0721);
 // x hue in radians, y saturation, z contrast, w brightness.
 vec3 adjusted(vec3 color, vec4 by) {
   vec3 c = clamp(mix(vec3(0.5), color, by.z) * by.w, 0.0, 1.0), axis = vec3(0.57735);
   float high = max(c.r, max(c.g, c.b));
   float saturation = high == 0.0 ? 0.0 : (high - min(c.r, min(c.g, c.b))) / high;
   vec3 turned = c * cos(by.x) + cross(axis, c) * sin(by.x) + axis * dot(axis, c) * (1.0 - cos(by.x));
-  c = mix(vec3(dot(c, LUMA)), turned, pow(saturation, 0.125));
-  return clamp(mix(vec3(dot(c, LUMA)), c, by.y), 0.0, 1.0);
-}`;
+  c = mix(vec3(dot(c, ADJUST_LUMA)), turned, pow(saturation, 0.125));
+  return clamp(mix(vec3(dot(c, ADJUST_LUMA)), c, by.y), 0.0, 1.0);
+}
+`;
+
+const FUNCTIONS = `
+uniform sampler2D uDetail, uTintMask, uGloss, uThickness;
+uniform vec4 uAdjust, uDetailAdjust, uDetailPlace, uIridescence;
+uniform float uDetailBlend;
+uniform vec3 uSheen;
+${ADJUSTED}`;
 
 export interface PetMaterial {
   material: THREE.MeshPhysicalMaterial;

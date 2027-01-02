@@ -7,6 +7,12 @@
 //
 //   dotnet run --project extrair-shaders -- --stattrak <pak01_dir.vpk> <output dir>
 //
+// With --nametag, the plate a weapon's name goes on, and with --patches, the
+// cloths behind the agents' patches (PNG, named as the models name them):
+//
+//   dotnet run --project extrair-shaders -- --nametag <pak01_dir.vpk> <output dir>
+//   dotnet run --project extrair-shaders -- --patches <pak01_dir.vpk> <output dir>
+//
 // Each input line is "<shader> COMBO=VALUE COMBO=VALUE...". The output is Valve's
 // code in another form: it stays out of git, like the models and textures.
 using System.Text.Json;
@@ -18,7 +24,17 @@ using Vortice.SpirvCross;
 
 if (args[0] == "--stattrak")
 {
-    ExportCounters(args[1], args[2]);
+    ExportModels(args[1], args[2], "stattrak/stattrak_module", "stattrak/stattrak_module_knife");
+    return;
+}
+if (args[0] == "--nametag")
+{
+    ExportModels(args[1], args[2], "nametag/nametag_module");
+    return;
+}
+if (args[0] == "--patches")
+{
+    ExportBackings(args[1], args[2]);
     return;
 }
 using var package = new Package();
@@ -125,21 +141,36 @@ static string ToWebGl(string source)
     return source.Trim();
 }
 
-static void ExportCounters(string archive, string output)
+static void ExportModels(string archive, string output, params string[] names)
 {
     Directory.CreateDirectory(output);
     using var game = new Package();
     game.Read(archive);
     using var loader = new GameFileLoader(game, archive);
-    foreach (var name in new[] { "stattrak_module", "stattrak_module_knife" })
+    foreach (var name in names)
     {
-        using var model = loader.LoadFileCompiled($"weapons/models/shared/stattrak/{name}.vmdl")
+        using var model = loader.LoadFileCompiled($"weapons/models/shared/{name}.vmdl")
             ?? throw new FileNotFoundException(name);
         var exporter = new GltfModelExporter(loader)
         {
             ExportMaterials = true,
             ProgressReporter = new Progress<string>(_ => { })
         };
-        exporter.Export(model, Path.Combine(output, $"{name}.glb"), CancellationToken.None);
+        exporter.Export(model, Path.Combine(output, $"{Path.GetFileName(name)}.glb"), CancellationToken.None);
+    }
+}
+
+static void ExportBackings(string archive, string output)
+{
+    Directory.CreateDirectory(output);
+    using var game = new Package();
+    game.Read(archive);
+    using var loader = new GameFileLoader(game, archive);
+    foreach (var entry in game.Entries!["vtex_c"].Where(entry => entry.FileName.StartsWith("patch_backing_")))
+    {
+        using var file = loader.LoadFile(entry.GetFullPath());
+        using var bitmap = ((ValveResourceFormat.ResourceTypes.Texture)file!.DataBlock!).GenerateBitmap();
+        using var png = SkiaSharp.SKImage.FromBitmap(bitmap).Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(Path.Combine(output, $"{entry.FileName}.png"), png.ToArray());
     }
 }

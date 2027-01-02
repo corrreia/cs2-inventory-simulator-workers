@@ -312,6 +312,118 @@
       ],
       "thirdperson_default_gloves": ["glove_fingerless", "bare_arm_107"]
     },
+    "/models/kc_missinglink_ava_d6c5f84f.glb": {
+      "sim": ["kc_missinglink_chain_95afd249", "kc_missinglink_ava_a4a8a581"]
+    },
+    "/models/kc_missinglink_banana_2400c881.glb": {
+      "sim": ["kc_missinglink_chain_95afd249", "kc_missinglink_banana_cc1df7af"]
+    },
+    "/models/kc_missinglink_cat_263d74f4.glb": {
+      "sim": ["kc_missinglink_chain_95afd249", "kc_missinglink_cat_19da04c1"]
+    },
+    "/models/kc_missinglink_catbeach_aa8212f5.glb": {
+      "sim": [
+        "kc_missinglink_chain_95afd249",
+        "kc_missinglink_catbeach_0be2aacc"
+      ]
+    },
+    "/models/kc_missinglink_chicken_579dcc39.glb": {
+      "sim": [
+        "kc_missinglink_chain_95afd249",
+        "kc_missinglink_chicken_93c6736e"
+      ]
+    },
+    "/models/kc_missinglink_guerilla_d9169453.glb": {
+      "sim": [
+        "kc_missinglink_chain_95afd249",
+        "kc_missinglink_guerilla_3a52eead"
+      ]
+    },
+    "/models/kc_missinglink_howl_65475b9d.glb": {
+      "sim": ["kc_missinglink_chain_95afd249", "kc_missinglink_howl_ddb82927"]
+    },
+    "/models/kc_missinglink_kev_037c0533.glb": {
+      "sim": ["kc_missinglink_chain_95afd249", "kc_missinglink_kev_c714b40d"]
+    },
+    "/models/kc_missinglink_monster_87f9bdc3.glb": {
+      "sim": [
+        "kc_missinglink_chain_95afd249",
+        "kc_missinglink_monster_93a86e8f"
+      ]
+    },
+    "/models/kc_missinglink_sam_catchup_95cfc118.glb": {
+      "sim": [
+        "kc_missinglink_chain_95afd249",
+        "kc_missinglink_sam_catchup_cba0d3c1"
+      ]
+    },
+    "/models/kc_missinglink_sam_diamond_a6df4533.glb": {
+      "sim": [
+        "kc_missinglink_chain_95afd249",
+        "kc_missinglink_sam_diamond_cc8f4188"
+      ]
+    },
+    "/models/kc_missinglink_sam_salty_63606b41.glb": {
+      "sim": [
+        "kc_missinglink_chain_95afd249",
+        "kc_missinglink_sam_salty_d355d603"
+      ]
+    },
+    "/models/kc_missinglink_sam_shape_6ab088eb.glb": {
+      "sim": [
+        "kc_missinglink_chain_95afd249",
+        "kc_missinglink_sam_shape_ef36996b"
+      ]
+    },
+    "/models/kc_missinglink_sam_toile_755743ba.glb": {
+      "sim": [
+        "kc_missinglink_chain_95afd249",
+        "kc_missinglink_sam_toile_b6e93f03"
+      ]
+    },
+    "/models/kc_missinglink_sas_7e2edb2e.glb": {
+      "sim": ["kc_missinglink_chain_95afd249", "kc_missinglink_sas_52f89e8b"]
+    },
+    "/models/kc_missinglink_wurst_6f9a0911.glb": {
+      "sim": ["kc_missinglink_chain_95afd249", "kc_missinglink_wurst_3db89503"]
+    },
+    "/models/kc_wpn_ctknife_gold_a25c0452.glb": {
+      "body": ["kc_wpn_ctknife_gold_9fa5927d"],
+      "chain": ["kc_wpn_chain_044f60e3"]
+    },
+    "/models/kc_wpn_ctknife_wood_bb9022d8.glb": {
+      "body": ["kc_wpn_ctknife_wood_73b69759"],
+      "chain": ["kc_wpn_chain_044f60e3"]
+    },
+    "/models/kc_wpn_tknife_crystal_7a70824f.glb": {
+      "body": ["kc_wpn_tknife_crystal_4cf6062e"],
+      "chain": ["kc_wpn_chain_044f60e3"]
+    },
+    "/models/kc_wpn_tknife_gold_75c5deba.glb": {
+      "body": ["kc_wpn_tknife_gold_07b4d903"],
+      "chain": ["kc_wpn_chain_044f60e3"]
+    },
+    "/models/kc_missinglink_bigfoot_924a3831.glb": {
+      "sim": [
+        "kc_missinglink_chain_95afd249",
+        "kc_missinglink_bigfoot_01c710d4"
+      ]
+    },
+    "/models/kc_aus2025_e1315bfb.glb": {
+      "sim": ["kc_aus2025_f4d0a57b"]
+    },
+    "/models/kc_missinglink_default_4cae5e72.glb": {
+      "sim": ["kc_missinglink_default_3fe2e792"]
+    },
+    "/models/kc_sticker_display_case_ae9b7088.glb": {
+      "body": [
+        "kc_sticker_display_case_16096c49",
+        "kc_sticker_display_case_clip_ca66c5cb"
+      ]
+    },
+    "/models/kc_cologne2026_daa6cef7.glb": {
+      "sim": ["kc_cologne2026_569dee99"]
+    },
     "/models/chicken_42e541c5.glb": {
       "chicken": ["chicken_catalan_tan_9afa2464"]
     },
@@ -339,6 +451,9 @@
       ],
       "thirdperson_default_gloves": ["glove_hardknuckle_black"],
       "defusekit": ["w_eq_defuser"]
+    },
+    "/models/kc_bud2025_653e5ceb.glb": {
+      "sim": ["kc_bud2025_acda1c89"]
     }
   },
   "paths": {
@@ -376,10 +491,36 @@
     "/models/tm_jungle_raider_variantf_d93f7d6a.glb": "/models/tm_jungle_raider_variantf_6879b9c9.glb",
     "/models/tm_jungle_raider_variantb2_ff57ac78.glb": "/models/tm_jungle_raider_variantb2_a0ff6c17.glb",
     "/models/tm_jungle_raider_variantf2_2f4668e3.glb": "/models/tm_jungle_raider_variantf2_c1c3f17e.glb",
+    "/models/kc_missinglink_ava_a6c9a808.glb": "/models/kc_missinglink_ava_d6c5f84f.glb",
+    "/models/kc_missinglink_banana_d0cf5743.glb": "/models/kc_missinglink_banana_2400c881.glb",
+    "/models/kc_missinglink_cat_268f1b28.glb": "/models/kc_missinglink_cat_263d74f4.glb",
+    "/models/kc_missinglink_catbeach_897dc0e9.glb": "/models/kc_missinglink_catbeach_aa8212f5.glb",
+    "/models/kc_missinglink_chicken_66abdb10.glb": "/models/kc_missinglink_chicken_579dcc39.glb",
+    "/models/kc_missinglink_guerilla_8e241525.glb": "/models/kc_missinglink_guerilla_d9169453.glb",
+    "/models/kc_missinglink_howl_ab1b2cd4.glb": "/models/kc_missinglink_howl_65475b9d.glb",
+    "/models/kc_missinglink_kev_57cd689a.glb": "/models/kc_missinglink_kev_037c0533.glb",
+    "/models/kc_missinglink_monster_650d525f.glb": "/models/kc_missinglink_monster_87f9bdc3.glb",
+    "/models/kc_missinglink_sam_catchup_001c4244.glb": "/models/kc_missinglink_sam_catchup_95cfc118.glb",
+    "/models/kc_missinglink_sam_diamond_ed62a53f.glb": "/models/kc_missinglink_sam_diamond_a6df4533.glb",
+    "/models/kc_missinglink_sam_salty_bba0d9e2.glb": "/models/kc_missinglink_sam_salty_63606b41.glb",
+    "/models/kc_missinglink_sam_shape_59b66f38.glb": "/models/kc_missinglink_sam_shape_6ab088eb.glb",
+    "/models/kc_missinglink_sam_toile_f08d3d20.glb": "/models/kc_missinglink_sam_toile_755743ba.glb",
+    "/models/kc_missinglink_sas_efe44c22.glb": "/models/kc_missinglink_sas_7e2edb2e.glb",
+    "/models/kc_missinglink_wurst_9fd160d6.glb": "/models/kc_missinglink_wurst_6f9a0911.glb",
+    "/models/kc_wpn_ctknife_gold_23029e0d.glb": "/models/kc_wpn_ctknife_gold_a25c0452.glb",
+    "/models/kc_wpn_ctknife_wood_34443a80.glb": "/models/kc_wpn_ctknife_wood_bb9022d8.glb",
+    "/models/kc_wpn_tknife_crystal_2ec23e6e.glb": "/models/kc_wpn_tknife_crystal_7a70824f.glb",
+    "/models/kc_wpn_tknife_gold_593a42ac.glb": "/models/kc_wpn_tknife_gold_75c5deba.glb",
+    "/models/kc_missinglink_bigfoot_11531f97.glb": "/models/kc_missinglink_bigfoot_924a3831.glb",
+    "/models/kc_aus2025_f98acc9c.glb": "/models/kc_aus2025_e1315bfb.glb",
+    "/models/kc_missinglink_default_23f2f354.glb": "/models/kc_missinglink_default_4cae5e72.glb",
+    "/models/kc_sticker_display_case_e234d7c4.glb": "/models/kc_sticker_display_case_ae9b7088.glb",
+    "/models/kc_cologne2026_fb53ab9c.glb": "/models/kc_cologne2026_daa6cef7.glb",
     "/models/chicken_3eb9cceb.glb": "/models/chicken_42e541c5.glb",
     "/models/chicken_silkie_674107e4.glb": "/models/chicken_silkie_45b1760e.glb",
     "/models/chicken_polish_a554d1c9.glb": "/models/chicken_polish_ffed7d31.glb",
     "/models/tm_phoenix_19dceecd.glb": "/models/tm_phoenix_77e48648.glb",
-    "/models/ctm_sas_3cf7c140.glb": "/models/ctm_sas_ed7db077.glb"
+    "/models/ctm_sas_3cf7c140.glb": "/models/ctm_sas_ed7db077.glb",
+    "/models/kc_bud2025_c60aec5e.glb": "/models/kc_bud2025_653e5ceb.glb"
   }
 }

@@ -6,7 +6,6 @@
 import { config as fontAwesomeConfig } from "@fortawesome/fontawesome-svg-core";
 import { faFrown } from "@fortawesome/free-regular-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { CS2Economy, CS2_ITEMS } from "@ianlucas/cs2-lib";
 import { StrictMode, startTransition } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { type ClientOnErrorFunction, isRouteErrorResponse } from "react-router";
@@ -14,6 +13,7 @@ import { HydratedRouter } from "react-router/dom";
 import { ConnectionError } from "./components/connection-error";
 import { errorBoundaryEnglish } from "./data/error-boundary-english";
 import { clientGlobals } from "./globals";
+import { loadEconomy } from "./item-images";
 import { isAbortError, isNetworkError } from "./shared/fetch";
 import { logError } from "./shared/monitoring";
 import { startSync } from "./sync";
@@ -47,10 +47,7 @@ function hydrate() {
     return;
   }
 
-  CS2Economy.load({
-    items: CS2_ITEMS,
-    language: clientGlobals.itemTranslationMap
-  });
+  loadEconomy(clientGlobals.itemTranslationMap);
 
   startSync();
 

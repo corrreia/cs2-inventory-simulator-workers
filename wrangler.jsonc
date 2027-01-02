@@ -14,10 +14,7 @@
     "ASSETS_BASE_URL": "",
     "CLOUDFLARE_ANALYTICS_TOKEN": "",
     "SOURCE_COMMIT": "",
-    "STEAM_CALLBACK_URL": "https://cs2-inventory-simulator.correia.workers.dev/sign-in/steam/callback",
-    "VIEWER_ASSETS_BASE_URL": "",
-    "VIEWER_EMBED_URL": "",
-    "VIEWER_KEY": ""
+    "STEAM_CALLBACK_URL": "https://cs2-inventory-simulator.correia.workers.dev/sign-in/steam/callback"
   },
   "d1_databases": [
     {

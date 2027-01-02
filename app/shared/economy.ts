@@ -5,7 +5,6 @@
 
 import {
   countDecimals,
-  CS2_ITEMS,
   CS2_KEYCHAIN_POSITION_FACTOR,
   CS2_MAX_BATTLE_SCARRED_WEAR,
   CS2_MAX_FACTORY_NEW_WEAR,
@@ -41,6 +40,7 @@ import {
   isCommandInspect,
   isSteamInspectLink
 } from "@ianlucas/cs2-lib-inspect";
+import { loadEconomy } from "~/item-images";
 
 export const COUNTABLE_ITEM_TYPES: CS2ItemType[] = [
   CS2ItemType.Container,
@@ -108,10 +108,7 @@ export function createItemHideFilter({
 export function updateEconomyLanguage(
   language: CS2ItemTranslationByLanguage[string]
 ) {
-  CS2Economy.load({
-    items: CS2_ITEMS,
-    language
-  });
+  loadEconomy(language);
 }
 
 export function isItemCountable(item: CS2EconomyItem) {

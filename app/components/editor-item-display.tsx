@@ -14,17 +14,14 @@ import {
   ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState
 } from "react";
-import { useViewer } from "./hooks/use-viewer";
-import { useViewerAvailability } from "./hooks/use-viewer-availability";
-import { useViewerStatus } from "./hooks/use-viewer-status";
+import { useShowsModel } from "./hooks/use-shows-model";
 import { ItemEditorName } from "./item-editor-name";
 import { ItemImage } from "./item-image";
-import { Viewer } from "./viewer";
+import { ModelViewer } from "./model-viewer";
 
 export interface EditorItemImageTarget {
   box: HTMLElement | null;
@@ -127,30 +124,9 @@ function EditorItem2dPreview({
   );
 }
 
-function EditorItem3dPreview({
-  item,
-  keychains,
-  nameTag,
-  seed,
-  statTrak,
-  stickers,
-  style,
-  upgradeLevel,
-  wear
-}: EditorItemDisplayProps) {
-  const [initialItem] = useState<CS2BaseInventoryItem>(() => ({
-    id: item.id,
-    keychains,
-    nameTag,
-    seed,
-    statTrak,
-    stickers,
-    style,
-    upgradeLevel,
-    wear
-  }));
-  const { api, viewerProps } = useViewer({ item: initialItem });
-  const viewerStatus = useViewerStatus(api);
+const PREVIEW_OPTIONS = { margin: 1.04 };
+
+function EditorItem3dPreview({ item, ...props }: EditorItemDisplayProps) {
   const {
     boxRef,
     imageRef,
@@ -166,44 +142,6 @@ function EditorItem3dPreview({
   const reveal = isRevealHeld ? "pending" : viewerReveal;
 
   useLayoutEffect(() => setIs3d(reveal !== "pending"), [reveal, setIs3d]);
-
-  useEffect(() => {
-    if (api === undefined) {
-      return;
-    }
-    return api.once("rendered", () => {
-      setViewerReveal(imageLoadedRef.current ? "fade" : "instant");
-    });
-  }, [api]);
-
-  useEffect(() => {
-    api?.setItem({
-      id: item.id,
-      keychains,
-      nameTag,
-      seed,
-      statTrak,
-      stickers,
-      style,
-      upgradeLevel,
-      wear
-    });
-  }, [
-    api,
-    item.id,
-    keychains,
-    nameTag,
-    seed,
-    statTrak,
-    stickers,
-    style,
-    upgradeLevel,
-    wear
-  ]);
-
-  if (viewerStatus.isUnavailable) {
-    return <EditorItem2dPreview item={item} wear={wear} />;
-  }
 
   return (
     <div className="relative m-auto aspect-256/192 w-[256px]" ref={boxRef}>
@@ -221,18 +159,31 @@ function EditorItem3dPreview({
           onImageLoad?.();
         }}
         ref={imageRef}
-        wear={item.hasWear() ? wear : undefined}
+        wear={item.hasWear() ? props.wear : undefined}
       />
-      <Viewer
-        {...viewerProps}
+      <div
         className={clsx(
-          "absolute inset-0 size-full border-0 bg-transparent",
+          "absolute inset-0",
           reveal === "pending" && "opacity-0",
           reveal === "fade" && "transition-opacity duration-1000"
         )}
-        icon
-        style={{ colorScheme: "normal" }}
-      />
+      >
+        <ModelViewer
+          className="size-full cursor-grab touch-pan-y active:cursor-grabbing"
+          item={{ id: item.id, ...props }}
+          label={item.name}
+          onShown={() =>
+            setViewerReveal((shown) =>
+              shown !== "pending"
+                ? shown
+                : imageLoadedRef.current
+                  ? "fade"
+                  : "instant"
+            )
+          }
+          options={PREVIEW_OPTIONS}
+        />
+      </div>
     </div>
   );
 }
@@ -248,14 +199,10 @@ export function EditorItemDisplay({
   upgradeLevel,
   wear
 }: EditorItemDisplayProps) {
-  const { canUse3d } = useViewerAvailability({
-    id: item.id,
-    stickers,
-    keychains
-  });
+  const showsModel = useShowsModel(item);
   return (
     <>
-      {canUse3d && !item.isSticker() ? (
+      {showsModel && !item.isSticker() && !item.isPatch() ? (
         <EditorItem3dPreview
           key={item.id}
           item={item}

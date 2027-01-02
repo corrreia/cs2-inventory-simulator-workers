@@ -563,29 +563,6 @@ CSFloat API URL for item inspection integration.
 
 CSFloat API request headers. Example: `Authorization;Bearer MyAPIToken`.
 
-## Viewer
-
-### `viewerEnabled`
-
-- **Type:** `boolean`
-- **Default:** `true`
-
-Enable the 3D viewer (e.g. the craft sticker editor). Still gated by a reachable viewer and available rate-limit budget.
-
-### `viewerAttachmentsOnly`
-
-- **Type:** `boolean`
-- **Default:** `false`
-
-Restrict the 3D viewer to attachment features (applying, scraping, and positioning stickers, and attaching and positioning charms). Everything else (e.g. item inspection and the craft item preview) falls back to 2D images. Has no effect when `viewerEnabled` is `false`.
-
-### `viewerKey`
-
-- **Type:** `string`
-- **Default:** `VIEWER_KEY` env var or _empty_
-
-Partner key for the 3D viewer. Sent as the iframe `key` and used as a trusted-partner signal that skips the rate-limit check.
-
 ## API
 
 ### `apiPublicStatTrakIncrement`

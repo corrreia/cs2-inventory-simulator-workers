@@ -15,16 +15,8 @@ import {
   CS2InventoryItem
 } from "@ianlucas/cs2-lib";
 import clsx from "clsx";
-import {
-  ReactNode,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState
-} from "react";
+import { ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getSoundProps } from "~/interface-sounds";
-import { VIEWER_INSPECT_KINDS } from "~/viewer";
 import {
   isItemCountable,
   PetStageLabel,
@@ -42,7 +34,7 @@ import {
   SouvenirSelection
 } from "~/shared/souvenir";
 import { AnimatedHeight } from "./animated-height";
-import { useTranslate } from "./app-context";
+import { usePreferences, useTranslate } from "./app-context";
 import { ButtonWithTooltip } from "./button-with-tooltip";
 import { EditorInput } from "./editor-input";
 import { EditorItemDisplay } from "./editor-item-display";
@@ -52,7 +44,7 @@ import { EditorStepRangeWithInput } from "./editor-step-range-with-input";
 import { HighlightPicker } from "./highlight-picker";
 import { useIsDesktop } from "./hooks/use-is-desktop";
 import { useKeyValues } from "./hooks/use-key-values";
-import { useViewerAvailability } from "./hooks/use-viewer-availability";
+import { useShowsModel } from "./hooks/use-shows-model";
 import { Keychain3dPicker } from "./keychain-3d-picker";
 import { KeychainPicker } from "./keychain-picker";
 import { FitMarquee } from "./marquee";
@@ -229,10 +221,8 @@ export function ItemEditor({
 
   const translate = useTranslate();
   const isDesktop = useIsDesktop();
-  const { canUse3d, isIdSupported } = useViewerAvailability(item, {
-    attachment: true,
-    kinds: VIEWER_INSPECT_KINDS
-  });
+  const { prefer2dStickerEditor } = usePreferences();
+  const canUse3d = useShowsModel(item) && !prefer2dStickerEditor;
 
   const use3dStickerPicker =
     canUse3d &&
@@ -252,27 +242,6 @@ export function ItemEditor({
     !isHideKeychainZ;
 
   const use3dPatchPicker = canUse3d && !isDisabled;
-
-  const sticker3dFilter = useCallback(
-    (economyItem: CS2EconomyItem) =>
-      isIdSupported(economyItem.id) &&
-      (stickerFilter === undefined || stickerFilter(economyItem)),
-    [isIdSupported, stickerFilter]
-  );
-
-  const keychain3dFilter = useCallback(
-    (economyItem: CS2EconomyItem) =>
-      isIdSupported(economyItem.id) &&
-      (keychainFilter === undefined || keychainFilter(economyItem)),
-    [isIdSupported, keychainFilter]
-  );
-
-  const patch3dFilter = useCallback(
-    (economyItem: CS2EconomyItem) =>
-      isIdSupported(economyItem.id) &&
-      (patchFilter === undefined || patchFilter(economyItem)),
-    [isIdSupported, patchFilter]
-  );
 
   const attributesRef = useRef<HTMLDivElement>(null);
   const [isTallEditor, setIsTallEditor] = useState(false);
@@ -564,7 +533,7 @@ export function ItemEditor({
                   ? (defaults?.statTrak ?? 0)
                   : undefined
               }
-              stickerFilter={sticker3dFilter}
+              stickerFilter={stickerFilter}
               value={attributes.value.stickers}
               wear={attributes.value.wear}
             />
@@ -591,7 +560,7 @@ export function ItemEditor({
               disabled={isDisabled}
               forItem={item}
               onChange={attributes.update("patches")}
-              patchFilter={patch3dFilter}
+              patchFilter={patchFilter}
               value={attributes.value.patches}
             />
           ) : (
@@ -610,7 +579,7 @@ export function ItemEditor({
             <Keychain3dPicker
               disabled={isDisabled}
               forItem={item}
-              keychainFilter={keychain3dFilter}
+              keychainFilter={keychainFilter}
               nameTag={nameTag}
               onChange={attributes.update("keychains")}
               seed={attributes.value.seed}
@@ -781,7 +750,7 @@ export function ItemEditor({
   return (
     <div
       className={clsx(
-        "m-auto mt-4 text-sm select-none",
+        "m-auto mt-4 max-w-full text-sm select-none",
         isTwoColumn ? "w-160" : "w-105",
         className
       )}

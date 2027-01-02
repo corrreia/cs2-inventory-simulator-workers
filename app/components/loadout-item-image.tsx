@@ -6,7 +6,7 @@
 import { CS2BaseInventoryItem, CS2InventoryItem } from "@ianlucas/cs2-lib";
 import clsx from "clsx";
 import { toInventoryItem } from "~/shared/inventory";
-import { useViewerIcon } from "./hooks/use-viewer-icon";
+import { useItemIcon } from "./hooks/use-item-icon";
 import { ItemImage } from "./item-image";
 
 export function LoadoutItemImage({
@@ -16,7 +16,7 @@ export function LoadoutItemImage({
   className?: string;
   item: CS2InventoryItem | CS2BaseInventoryItem;
 }) {
-  const { ref, url } = useViewerIcon(item, { enabled: true });
+  const { ref, url } = useItemIcon(item);
   const inventoryItem = toInventoryItem(item);
   return (
     <div className={clsx("flex justify-center", className)} ref={ref}>

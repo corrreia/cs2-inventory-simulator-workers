@@ -6,8 +6,6 @@
 import clsx from "clsx";
 import { ReactNode, useEffect, useState } from "react";
 
-export const FORM_ECHO_WINDOW_MS = 400;
-
 export function attachmentName(name: string): string {
   const separator = name.indexOf("|");
   return separator === -1 ? name : name.slice(separator + 1).trim();

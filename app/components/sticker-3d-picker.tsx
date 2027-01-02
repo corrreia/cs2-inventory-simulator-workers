@@ -6,6 +6,8 @@
 import { faGripVertical, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  CS2_INVENTORY_RULES,
+  CS2_STICKER_OFFSET_FACTOR,
   CS2BaseInventoryItem,
   CS2Economy,
   CS2EconomyItem,
@@ -30,14 +32,13 @@ import {
 import {
   AttachmentEditorDrawer,
   AttachmentSlotsDrawer,
-  FORM_ECHO_WINDOW_MS,
   attachmentName
 } from "./attachment-3d-drawer";
 import { ButtonWithTooltip } from "./button-with-tooltip";
 import { useNameItemString } from "./hooks/use-name-item";
-import { useViewer } from "./hooks/use-viewer";
-import { useViewerStatus } from "./hooks/use-viewer-status";
+import { useShowsModel } from "./hooks/use-shows-model";
 import { ItemImage } from "./item-image";
+import { ModelViewer } from "./model-viewer";
 import { ModalButton } from "./modal-button";
 import { Presence } from "./presence";
 import { SelectStickerModal } from "./select-sticker-modal";
@@ -57,23 +58,13 @@ function toRecord(stickers: Sticker[]): Stickers {
   return CS2InventoryItem.stickersFromArray(stickers) ?? {};
 }
 
-function stickersEqual(a: Sticker[], b: Sticker[]): boolean {
-  if (a.length !== b.length) {
-    return false;
-  }
-  return a.every((left, index) => {
-    const right = b[index];
-    return (
-      right !== undefined &&
-      left.id === right.id &&
-      (left.rotation ?? 0) === (right.rotation ?? 0) &&
-      (left.wear ?? 0) === (right.wear ?? 0) &&
-      (left.x ?? 0) === (right.x ?? 0) &&
-      (left.y ?? 0) === (right.y ?? 0) &&
-      (left.schema ?? index) === (right.schema ?? index)
-    );
-  });
-}
+// Room for the header and the drawers.
+const VIEWER_OPTIONS = { margin: 1.15, tallMargin: 1.75 };
+
+const round = (value: number) => {
+  const steps = Math.round(value / CS2_STICKER_OFFSET_FACTOR);
+  return Number((steps * CS2_STICKER_OFFSET_FACTOR).toFixed(4)) || undefined;
+};
 
 function Sticker3dEditorOverlay({
   forItem,
@@ -107,21 +98,11 @@ function Sticker3dEditorOverlay({
   const [stickers, setStickers] = useState<Sticker[]>(() =>
     toArray(value, maxSchema)
   );
-  const [initialItem] = useState<CS2BaseInventoryItem>(() => ({
-    id: forItem.id,
-    seed,
-    wear,
-    statTrak,
-    nameTag,
-    stickers: toRecord(toArray(value, maxSchema)),
-    keychains
-  }));
-  const { api, viewerProps } = useViewer({ item: initialItem });
-
   const [selected, setSelected] = useState<number>();
   const [selecting, setSelecting] = useState<
     { mode: "add" } | { mode: "replace"; index: number }
   >();
+  const [hovered, setHovered] = useState<number>();
   const [formVersion, setFormVersion] = useState(0);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragDelta, setDragDelta] = useState(0);
@@ -136,7 +117,6 @@ function Sticker3dEditorOverlay({
   const dragStartPosRef = useRef(0);
   const dragTargetRef = useRef(0);
   const rowStepRef = useRef(0);
-  const lastEditAtRef = useRef(0);
   const onCloseRef = useRef(onClose);
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -144,34 +124,52 @@ function Sticker3dEditorOverlay({
     onChangeRef.current = onChange;
   }, [onChange, onClose]);
 
-  const viewerStatus = useViewerStatus(api);
+  const shown: CS2BaseInventoryItem = {
+    id: forItem.id,
+    keychains,
+    nameTag,
+    seed,
+    statTrak,
+    stickers: toRecord(stickers),
+    wear
+  };
+  const showsModel = useShowsModel(shown);
 
   useEffect(() => {
-    if (!viewerStatus.isUnavailable) {
-      return;
+    if (!showsModel) {
+      onChangeRef.current(toRecord(stickersRef.current));
+      onCloseRef.current();
     }
-    onChangeRef.current(toRecord(stickersRef.current));
-    onCloseRef.current();
-  }, [viewerStatus.isUnavailable]);
+  }, [showsModel]);
 
-  useEffect(() => {
-    if (api === undefined) {
+  function handleTurn(index: number, degrees: number) {
+    const turned = (stickersRef.current[index]?.rotation ?? 0) + degrees;
+    // cs2-lib only takes rotations between -180 and 180.
+    const rotation = ((((turned + 180) % 360) + 360) % 360) - 180;
+    stageStickers(
+      stickersRef.current.map((sticker, i) =>
+        i === index ? { ...sticker, rotation: rotation || undefined } : sticker
+      )
+    );
+    setFormVersion((version) => version + 1);
+  }
+
+  function handleMove(index: number, offset: { x: number; y: number }) {
+    const x = round(offset.x);
+    const y = round(offset.y);
+    if (
+      !CS2_INVENTORY_RULES.stickerX.check(x ?? 0, forItem) ||
+      !CS2_INVENTORY_RULES.stickerY.check(y ?? 0, forItem)
+    ) {
       return;
     }
-    const offChange = api.on("change", ({ item }) => {
-      if (Date.now() - lastEditAtRef.current < FORM_ECHO_WINDOW_MS) {
-        return;
-      }
-      const incoming = toArray(item.stickers ?? {}, maxSchema);
-      if (stickersEqual(stickersRef.current, incoming)) {
-        return;
-      }
-      stickersRef.current = incoming;
-      setStickers(incoming);
-      setFormVersion((version) => version + 1);
-    });
-    return () => offChange();
-  }, [api, maxSchema]);
+    stageStickers(
+      stickersRef.current.map((sticker, i) =>
+        i === index ? { ...sticker, x, y } : sticker
+      )
+    );
+    setFormVersion((version) => version + 1);
+  }
 
   const count = stickers.length;
   const dragFrom = dragIndex ?? -1;
@@ -207,18 +205,6 @@ function Sticker3dEditorOverlay({
     onCloseRef.current();
   }
 
-  function buildItem(next: Sticker[]): CS2BaseInventoryItem {
-    return {
-      id: forItem.id,
-      seed,
-      wear,
-      statTrak,
-      nameTag,
-      stickers: toRecord(next),
-      keychains
-    };
-  }
-
   function handleSelect(item: CS2EconomyItem) {
     const target = selecting;
     setSelecting(undefined);
@@ -234,15 +220,12 @@ function Sticker3dEditorOverlay({
       const next = [...stickers, { id: item.id, schema }];
       stageStickers(next);
       setSelected(index);
-      api?.setItem(buildItem(next));
-      api?.setActiveSticker({ index });
     } else {
       const { index } = target;
       const next = stickers.map((sticker, i) =>
         i === index ? { ...sticker, id: item.id } : sticker
       );
       stageStickers(next);
-      api?.setItem(buildItem(next));
     }
   }
 
@@ -259,23 +242,18 @@ function Sticker3dEditorOverlay({
   function handleRemove(index: number) {
     const next = stickers.filter((_, i) => i !== index);
     stageStickers(next);
-    api?.setItem(buildItem(next));
     if (selected === index) {
       setSelected(undefined);
-      api?.setActiveSticker({ index: null });
     } else if (selected !== undefined && selected > index) {
       setSelected(selected - 1);
-      api?.setActiveSticker({ index: selected - 1 });
     }
   }
 
   function handleToggleSelect(index: number) {
     if (selected === index) {
       setSelected(undefined);
-      api?.setActiveSticker({ index: null });
     } else {
       setSelected(index);
-      api?.setActiveSticker({ index });
     }
   }
 
@@ -302,7 +280,6 @@ function Sticker3dEditorOverlay({
       ) {
         return;
       }
-      lastEditAtRef.current = Date.now();
       const updated: Sticker = {
         id: current.id,
         rotation: data.rotation || undefined,
@@ -315,7 +292,6 @@ function Sticker3dEditorOverlay({
         i === index ? updated : sticker
       );
       stageStickers(next);
-      api?.setItem(buildItem(next));
     };
   }
 
@@ -328,7 +304,6 @@ function Sticker3dEditorOverlay({
       event.stopPropagation();
       event.currentTarget.setPointerCapture(event.pointerId);
       setSelected(undefined);
-      api?.setActiveSticker({ index: null });
       dragIndexRef.current = index;
       dragStartYRef.current = event.clientY;
       dragStartPosRef.current = index;
@@ -371,7 +346,6 @@ function Sticker3dEditorOverlay({
       const [moved] = next.splice(from, 1);
       next.splice(to, 0, moved);
       stageStickers(next);
-      api?.setItem(buildItem(next));
     }
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -414,8 +388,24 @@ function Sticker3dEditorOverlay({
           stickerHint
         />
       }
-      viewerClassName={isDragging ? "pointer-events-none" : undefined}
-      viewerProps={viewerProps}
+      viewer={
+        <ModelViewer
+          className={clsx(
+            "size-full cursor-grab touch-none active:cursor-grabbing",
+            isDragging && "pointer-events-none"
+          )}
+          editing={{
+            onSelect: (picked) =>
+              setSelected(typeof picked === "number" ? picked : undefined),
+            onStickerMove: handleMove,
+            onStickerTurn: handleTurn
+          }}
+          highlightedSticker={isDragging ? undefined : (hovered ?? selected)}
+          item={shown}
+          label={nameItemString(forItem)}
+          options={VIEWER_OPTIONS}
+        />
+      }
     >
       <AttachmentSlotsDrawer
         label={translate("EditorStickers")}
@@ -441,11 +431,8 @@ function Sticker3dEditorOverlay({
                     )
               )}
               style={{ transform: rowTransform(position) }}
-              onMouseEnter={() => {
-                if (!isDragging) {
-                  api?.highlightSticker({ index: position });
-                }
-              }}
+              onMouseEnter={() => setHovered(position)}
+              onMouseLeave={() => setHovered(undefined)}
             >
               <div
                 className="flex items-center gap-1 p-1 pr-2"
@@ -531,7 +518,7 @@ function Sticker3dEditorOverlay({
       )}
       <div className="pointer-events-none absolute bottom-8 left-0 w-full">
         <UseItemFooter
-          className="w-200"
+          className="w-[calc(100%-2rem)] max-w-200"
           right={
             <>
               <ModalButton

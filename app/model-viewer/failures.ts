@@ -7,7 +7,7 @@
  * couldn't show goes straight to the alternative the next time.
  */
 export class ModelFailures {
-  private isAvailable = true;
+  isAvailable = true;
   private readonly items = new Set<number>();
   private readonly listeners = new Set<() => void>();
   private version = 0;

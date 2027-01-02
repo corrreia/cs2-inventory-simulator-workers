@@ -9,7 +9,7 @@ export const MODELS_PREFIX = "/models/";
 const CACHE_CONTROL = "public, max-age=31536000, immutable";
 // Only these folders and kinds of file, whatever else the bucket may hold.
 const KEY =
-  /^(?:animations|materials|models|shaders|textures)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.(?:exr|glb|json|png|webp)$/;
+  /^(?:animations|images|materials|models|shaders|textures)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.(?:exr|glb|json|png|webp)$/;
 
 function empty(status: number, headers?: HeadersInit) {
   return new Response(null, {

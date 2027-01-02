@@ -19,7 +19,7 @@ import {
   userGroups,
   userRules
 } from "~/db/schema.server";
-import { STEAM_API_KEY, STEAM_CALLBACK_URL, VIEWER_KEY } from "~/env.server";
+import { STEAM_API_KEY, STEAM_CALLBACK_URL } from "~/env.server";
 import { getRequestContext } from "~/request-context.server";
 import { resolveLimit } from "~/shared/number";
 
@@ -670,24 +670,6 @@ export const appHideAuth = new Rule({
   name: "appHideAuth",
   type: "boolean",
   defaultValue: false
-});
-
-export const viewerEnabled = new Rule({
-  name: "viewerEnabled",
-  type: "boolean",
-  defaultValue: true
-});
-
-export const viewerAttachmentsOnly = new Rule({
-  name: "viewerAttachmentsOnly",
-  type: "boolean",
-  defaultValue: false
-});
-
-export const viewerKey = new Rule({
-  name: "viewerKey",
-  type: "string",
-  defaultValue: VIEWER_KEY ?? ""
 });
 
 export const csFloatUrl = new Rule({

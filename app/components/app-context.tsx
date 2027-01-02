@@ -3,12 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import {
-  CS2Economy,
-  CS2Inventory,
-  CS2InventorySpec,
-  ensure
-} from "@ianlucas/cs2-lib";
+import { CS2Inventory, CS2InventorySpec, ensure } from "@ianlucas/cs2-lib";
 import {
   ContextType,
   Dispatch,
@@ -53,7 +48,7 @@ import {
 } from "~/shared/user-loadouts";
 import { pushToSync, sync } from "~/sync";
 import { cacheAuthenticatedUserId } from "~/user-storage";
-import { viewerClientAvailability } from "~/viewer-client-availability";
+import { setAssetsBaseUrl } from "~/item-images";
 
 const AppContext = createContext<
   | ({
@@ -176,12 +171,8 @@ export function AppProvider({
   }
 
   useEffect(() => {
-    CS2Economy.baseUrl = rules.assetsBaseUrl ?? CS2Economy.baseUrl;
+    setAssetsBaseUrl(rules.assetsBaseUrl);
   }, [rules.assetsBaseUrl]);
-
-  useEffect(() => {
-    viewerClientAvailability.setServerStatus(rules.viewer);
-  }, [rules.viewer]);
 
   useEffect(() => {
     cacheInventoryData(inventory.stringify());

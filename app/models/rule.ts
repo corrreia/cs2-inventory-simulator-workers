@@ -75,8 +75,6 @@ import {
   inventoryMaxItems,
   inventoryMaxLoadouts,
   inventoryStorageUnitMaxItems,
-  viewerAttachmentsOnly,
-  viewerEnabled,
   Rule
 } from "./rule.server";
 
@@ -159,9 +157,7 @@ export async function getClientRules(userId?: string) {
       inventoryItemMaxStickers,
       inventoryMaxItems,
       inventoryMaxLoadouts,
-      inventoryStorageUnitMaxItems,
-      viewerAttachmentsOnly,
-      viewerEnabled
+      inventoryStorageUnitMaxItems
     },
     userId
   );
